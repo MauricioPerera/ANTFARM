@@ -78,6 +78,7 @@ export function start(opts = {}) {
 
   // ---- Grupos --------------------------------------------------------------
   const terrainGroup = new THREE.Group(); scene.add(terrainGroup); // terreno estatico
+  const chamberGroup = new THREE.Group(); scene.add(chamberGroup); // tinte + hongal de camaras
   const antGroup = new THREE.Group(); scene.add(antGroup);         // hormigas
   const propGroup = new THREE.Group(); scene.add(propGroup);       // huevos/migas
   const threatGroup = new THREE.Group(); scene.add(threatGroup);   // amenazas
@@ -214,25 +215,35 @@ export function start(opts = {}) {
     if (pherMesh.instanceColor) pherMesh.instanceColor.needsUpdate = true;
   }
 
-  // ---- Hormigas: un clone del prefab 'ant' por hormiga, orientado al rumbo --
-  const antEntries = new Map(); // id -> group
+  // ---- Hormigas: un clone del prefab por hormiga (soldado -> prefab 'soldier',
+  // mas robusto; obrera -> 'ant'), orientado al rumbo. --------------------------
+  const antEntries = new Map(); // id -> {g, caste}
   const _q1 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   const _qz = new THREE.Quaternion(), _zAxis = new THREE.Vector3(0, 0, 1);
   function orientAnt(g, dir) {
     _qz.setFromAxisAngle(_zAxis, (DIR_ANGLE[dir] || 0) + Math.PI / 2);
     g.quaternion.copy(_qz).multiply(_q1);
   }
+  function antPrefabName(caste) { return caste === 'soldier' ? 'soldier' : 'ant'; }
   function updateAnts() {
     const seen = new Set();
     for (const a of col.ants) {
       seen.add(a.id);
-      let g = antEntries.get(a.id);
-      if (!g) { g = prefabInstance('ant', ANT_SCALE); g.userData.antId = a.id; antGroup.add(g); antEntries.set(a.id, g); }
-      g.position.set(wx(a.x), wy(a.y), FRONT + 0.15);
-      orientAnt(g, a.dir);
+      const caste = a.caste || 'worker';
+      let e = antEntries.get(a.id);
+      if (!e || e.caste !== caste) {
+        if (e) antGroup.remove(e.g);
+        const g = prefabInstance(antPrefabName(caste), ANT_SCALE);
+        g.userData.antId = a.id;
+        antGroup.add(g);
+        e = { g, caste };
+        antEntries.set(a.id, e);
+      }
+      e.g.position.set(wx(a.x), wy(a.y), FRONT + 0.15);
+      orientAnt(e.g, a.dir);
     }
-    for (const [id, g] of antEntries) {
-      if (!seen.has(id)) { antGroup.remove(g); antEntries.delete(id); }
+    for (const [id, e] of antEntries) {
+      if (!seen.has(id)) { antGroup.remove(e.g); antEntries.delete(id); }
     }
   }
 
@@ -257,6 +268,49 @@ export function start(opts = {}) {
     return s;
   }
 
+  // ---- Camaras (nursery/fungus): tinte sutil sobre la pared trasera + hongal
+  // Cambian poco: se reconstruye por throttle cuando cambia la firma. Cero logica de sim.
+  const CHAMBER_TINT = {
+    nursery: [255, 232, 190], // crema calido
+    fungus: [150, 120, 200],  // violeta tenue
+  };
+  function rebuildChambers() {
+    disposeGroup(chamberGroup);
+    const chambers = (col && col.chambers) || [];
+    for (const ch of chambers) {
+      const cells = ch.cells || [];
+      const tint = CHAMBER_TINT[ch.type] || [200, 200, 200];
+      // Tinte: un quad translucido por celda, apenas delante de la pared trasera (visible
+      // por el hueco excavado de la camara).
+      const tintMat = new THREE.MeshBasicMaterial({ color: rgb(tint), transparent: true, opacity: 0.28, depthWrite: false });
+      for (const [x, y] of cells) {
+        const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), tintMat);
+        q.position.set(wx(x), wy(y), 0.06);
+        chamberGroup.add(q);
+      }
+      // Hongal: sembrar 2-3 setas 'fungus' por celda, determinista (hash de celda).
+      if (ch.type === 'fungus') {
+        for (const [x, y] of cells) {
+          const h = ((x * 92821) ^ (y * 68917)) >>> 0;
+          const n = 2 + (h % 2); // 2 o 3
+          for (let i = 0; i < n; i++) {
+            const jx = (((h >> (i * 3)) & 7) / 7 - 0.5) * 0.6;
+            const jy = (((h >> (i * 3 + 1)) & 7) / 7 - 0.5) * 0.6;
+            const g = prefabInstance('fungus', 0.2);
+            g.position.set(wx(x) + jx, wy(y) + jy, FRONT - 0.05);
+            chamberGroup.add(g);
+          }
+        }
+      }
+    }
+  }
+  function chambersSig() {
+    const chambers = (col && col.chambers) || [];
+    let s = chambers.length + '|';
+    for (const ch of chambers) s += ch.type + ':' + (ch.cells ? ch.cells.length : 0) + ';';
+    return s;
+  }
+
   // ---- Amenazas: marcador rojo pulsante ------------------------------------
   const threatMat = new THREE.MeshBasicMaterial({ color: 0xff3322, transparent: true, opacity: 0.85 });
   const threatEntries = new Map(); // threat obj -> mesh
@@ -266,7 +320,10 @@ export function start(opts = {}) {
       seen.add(t);
       let m = threatEntries.get(t);
       if (!m) { m = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 10), threatMat); threatGroup.add(m); threatEntries.set(t, m); }
-      const s = 1 + 0.25 * Math.sin(clock * 6);
+      // Tamano ∝ hp/hpMax: encoge bajo las mordidas hasta morir. Pulso encima.
+      const hpMax = (GAME.THREATCFG && GAME.THREATCFG.hp) || 1;
+      const frac = t.hp != null ? Math.max(0, Math.min(1, t.hp / hpMax)) : 1;
+      const s = (0.45 + 0.55 * frac) * (1 + 0.25 * Math.sin(clock * 6));
       m.scale.setScalar(s);
       m.position.set(wx(t.x), wy(t.y), FRONT + 0.4);
     }
@@ -394,16 +451,52 @@ export function start(opts = {}) {
     const hh = Math.floor(t) % 24, mm = Math.floor((t - Math.floor(t)) * 60);
     return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
   }
+  function casteCounts() {
+    let worker = 0, soldier = 0;
+    for (const a of col.ants) { if (a.caste === 'soldier') soldier++; else worker++; }
+    return { worker, soldier };
+  }
   function updateHUD() {
     if (!hud) return;
+    const cc = casteCounts();
+    const deaths = col.deaths || 0;
     hud.innerHTML =
       `<span class="hud-clock">${fmtClock()}</span>` +
       `<span class="hud-pop">${TEXTS.ants} ${col.ants.length}</span>` +
+      `<span class="hud-caste">${TEXTS.worker} ${cc.worker} · ${TEXTS.soldier} ${cc.soldier}</span>` +
       `<span class="hud-food">${TEXTS.foodStored} ${world.foodStored}</span>` +
+      `<span class="hud-deaths">✝ ${deaths}</span>` +
       `<span class="hud-mode">modo: ${TEXTS[mode] || mode}</span>` +
       `<span class="hud-keys">1 ${TEXTS.food} · 2 ${TEXTS.stone} · 3 ${TEXTS.threat} · E ${TEXTS.observe} · drag orbita · rueda zoom · WASD paneo</span>`;
     highlightModeButtons();
   }
+
+  // ---- Proporcion de soldados: slider en caliente -> col.policy.soldierRatio --
+  function curSoldierRatio() {
+    if (col.policy && typeof col.policy.soldierRatio === 'number') return col.policy.soldierRatio;
+    return (GAME.CASTES && GAME.CASTES.soldierRatio) || 0;
+  }
+  function setSoldierRatio(v) {
+    const n = Math.max(0, Math.min(0.5, Number(v)));
+    const r = Number.isFinite(n) ? n : curSoldierRatio();
+    if (col.policy) col.policy.soldierRatio = r; // la sim lee esto; la UI solo lo escribe
+    syncSoldierControl();
+    return r;
+  }
+  const soldierSlider = opts.soldierSlider || (typeof document !== 'undefined' ? document.getElementById('soldierSlider') : null);
+  const soldierVal = opts.soldierVal || (typeof document !== 'undefined' ? document.getElementById('soldierVal') : null);
+  const soldierLbl = opts.soldierLbl || (typeof document !== 'undefined' ? document.getElementById('soldierLbl') : null);
+  function syncSoldierControl() {
+    const r = curSoldierRatio();
+    if (soldierSlider) soldierSlider.value = String(r);
+    if (soldierVal) soldierVal.textContent = Math.round(r * 100) + '%';
+  }
+  if (soldierLbl) soldierLbl.textContent = TEXTS.soldierRatio;
+  if (soldierSlider) {
+    soldierSlider.min = '0'; soldierSlider.max = '0.5'; soldierSlider.step = '0.05';
+    soldierSlider.addEventListener('input', () => setSoldierRatio(soldierSlider.value));
+  }
+  syncSoldierControl();
   function highlightModeButtons() {
     const bar = opts.modebar || document.getElementById('modes');
     if (!bar) return;
@@ -431,11 +524,12 @@ export function start(opts = {}) {
   if (modebar) for (const btn of modebar.querySelectorAll('button')) btn.addEventListener('click', () => setMode(btn.dataset.mode));
 
   // ---- Loop ----------------------------------------------------------------
-  let lastTerrainSig = '', lastPropsSig = '';
+  let lastTerrainSig = '', lastPropsSig = '', lastChamberSig = '';
   function refreshTerrainIfChanged() { const s = terrainSig(); if (s !== lastTerrainSig) { lastTerrainSig = s; rebuildTerrain(); } }
   function refreshPropsIfChanged() { const s = propsSig(); if (s !== lastPropsSig) { lastPropsSig = s; rebuildProps(); } }
+  function refreshChambersIfChanged() { const s = chambersSig(); if (s !== lastChamberSig) { lastChamberSig = s; rebuildChambers(); } }
 
-  let terrainAcc = 0;
+  let terrainAcc = 0, chamberAcc = 0;
   function frame(dt) {
     clock += dt;
     // Simulacion sellada: mundo + colonia (cero logica de negocio aca).
@@ -444,6 +538,9 @@ export function start(opts = {}) {
     // Terreno solo cambia al excavar: chequeo por throttle ~0.5 s.
     terrainAcc += dt;
     if (terrainAcc >= 0.5) { terrainAcc = 0; refreshTerrainIfChanged(); }
+    // Camaras cambian poco: throttle ~0.5 s.
+    chamberAcc += dt;
+    if (chamberAcc >= 0.5) { chamberAcc = 0; refreshChambersIfChanged(); }
     refreshPropsIfChanged();
     updateAnts();
     updateThreats(clock);
@@ -465,6 +562,7 @@ export function start(opts = {}) {
   applyCamera();
   rebuildTerrain(); lastTerrainSig = terrainSig();
   rebuildProps(); lastPropsSig = propsSig();
+  rebuildChambers(); lastChamberSig = chambersSig();
   updateAnts();
   refreshPheromones();
   applyDayNight();
@@ -496,6 +594,7 @@ export function start(opts = {}) {
   // renderOnce: fuerza un render + refresco de overlays (rAF suspendido con pestana oculta).
   function renderOnce() {
     refreshTerrainIfChanged();
+    refreshChambersIfChanged();
     refreshPropsIfChanged();
     updateAnts();
     updateThreats(clock);
@@ -506,20 +605,24 @@ export function start(opts = {}) {
   }
 
   // ---- Persistencia --------------------------------------------------------
+  // Flag de reseteo: una vez borrado el save para "Nueva colonia", NINGUNA ruta de
+  // autosave (beforeunload / visibilitychange hidden durante el reload) puede volver a
+  // escribir el save viejo antes del boot; si no, la colonia vieja "resucita".
+  let resetting = false;
   function save() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(serializeState({ world, col }))); return true; }
     catch (_e) { return false; }
   }
-  function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (_e) { /* noop */ } }
-  setInterval(() => { if (save()) showNotice(TEXTS.saved); }, 10000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
-  window.addEventListener('beforeunload', () => { save(); });
+  function clearSave() { resetting = true; try { localStorage.removeItem(SAVE_KEY); } catch (_e) { /* noop */ } }
+  setInterval(() => { if (!resetting && save()) showNotice(TEXTS.saved); }, 10000);
+  document.addEventListener('visibilitychange', () => { if (!resetting && document.visibilityState === 'hidden') save(); });
+  window.addEventListener('beforeunload', () => { if (!resetting) save(); });
 
   // Boton "Nueva colonia": confirm nativo -> borra el save y recarga limpio.
   const newColonyBtn = opts.newColonyBtn || document.getElementById('newColony');
   if (newColonyBtn) {
     newColonyBtn.textContent = TEXTS.newColony;
-    newColonyBtn.addEventListener('click', () => { if (window.confirm(TEXTS.newColony + '?')) { clearSave(); location.reload(); } });
+    newColonyBtn.addEventListener('click', () => { if (window.confirm(TEXTS.newColony + '?')) { resetting = true; clearSave(); location.reload(); } });
   }
 
   // ---- Hook de verificacion del PM -----------------------------------------
@@ -536,7 +639,7 @@ export function start(opts = {}) {
     place: (kind, x, y) => placeByMode(kind, x, y),
     save, clearSave,
     fps: () => lastFps,
-    setMode, setTimeOfDay,
+    setMode, setTimeOfDay, setSoldierRatio,
   };
   window.AF = AF;
   return AF;

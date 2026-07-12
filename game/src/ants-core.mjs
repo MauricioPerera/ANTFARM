@@ -10,6 +10,10 @@ import { cellAt, isPassable, depositPheromone, pheromoneAt, digProgress, CELL } 
 // Orden ortogonal fijo N, E, S, W (mismo criterio que world-core).
 const NEIGHBORS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const MAX_DIGGERS = 3;
+// Ticks sin acercarse al objetivo antes de que un digger abandone (solo CASTES). El
+// paso-que-acerca (greedy) puede trabarse en geometrias concavas de un nido profundo;
+// sin este escape los diggers ocupan sus cupos para siempre y la camara nunca completa.
+const DIG_STALL_LIMIT = 40;
 
 const mdist = (ax, ay, bx, by) => Math.abs(ax - bx) + Math.abs(ay - by);
 
@@ -55,6 +59,18 @@ export function initColony(col, world, game) {
   }
 }
 
+// Migracion perezosa (patron ensureWeather): una colonia RESTAURADA de un save v1
+// nunca paso por initColony. Con game.CASTES presente, reparamos los campos v2 que
+// falten de forma determinista y SIN consumir PRNG (para no perturbar colonias nuevas).
+function ensureCastes(col, game) {
+  if (!col.policy) col.policy = { soldierRatio: game.CASTES.soldierRatio };
+  if (col.deaths == null) col.deaths = 0;
+  if (!col.chambers) col.chambers = [];
+  if (col.age == null) col.age = 0;
+  for (const a of col.ants) if (!a.caste) a.caste = 'worker';
+  for (const e of col.eggs) if (!e.caste) e.caste = 'worker';
+}
+
 export function antInfo(col, id) {
   for (const a of col.ants) {
     if (a.id === id) return { name: a.name, state: a.state, x: a.x, y: a.y, carrying: a.carrying, caste: a.caste };
@@ -64,7 +80,10 @@ export function antInfo(col, id) {
 
 export function tickColony(col, world, game, dt) {
   const castes = !!game.CASTES;
-  if (castes) col.age = (col.age || 0) + dt;
+  if (castes) {
+    ensureCastes(col, game);
+    col.age += dt;
+  }
   for (let i = 0; i < col.ants.length; i++) {
     const ant = col.ants[i];
     if (castes && ant.caste === 'soldier') tickSoldier(col, world, game, dt, ant);
@@ -316,6 +335,7 @@ function maybeDig(col, world, game, dt) {
   if (!target) return;
   ant.state = 'digging';
   ant.digTarget = target;
+  if (game.CASTES) { ant.digBest = mdist(ant.x, ant.y, target[0], target[1]); ant.digStall = 0; }
 }
 
 // Con camara pendiente, los diggers atacan sus celdas; si no, expansion v1.
@@ -334,11 +354,25 @@ function progressDig(col, world, game, dt, ant) {
     ant.digTarget = null;
     return;
   }
-  if (mdist(ant.x, ant.y, t[0], t[1]) > 1) { moveToward(col, world, ant, t[0], t[1]); return; }
+  if (mdist(ant.x, ant.y, t[0], t[1]) > 1) {
+    moveToward(col, world, ant, t[0], t[1]);
+    if (game.CASTES) trackDigStall(ant, t);
+    return;
+  }
+  if (game.CASTES) { ant.digStall = 0; ant.digBest = 0; }
   if (digProgress(world, t[0], t[1], game.SPECIES.walkSpeed * dt)) {
     ant.state = 'foraging';
     ant.digTarget = null;
   }
+}
+
+// Abandona el objetivo si el digger no logra acercarse en DIG_STALL_LIMIT ticks
+// (greedy trabado): libera el cupo para reintentar desde otra hormiga/celda.
+function trackDigStall(ant, t) {
+  const d = mdist(ant.x, ant.y, t[0], t[1]);
+  if (d < (ant.digBest == null ? Infinity : ant.digBest)) { ant.digBest = d; ant.digStall = 0; return; }
+  ant.digStall = (ant.digStall || 0) + 1;
+  if (ant.digStall > DIG_STALL_LIMIT) { ant.state = 'foraging'; ant.digTarget = null; ant.digStall = 0; ant.digBest = 0; }
 }
 
 function moveToward(col, world, ant, tx, ty) {
@@ -445,11 +479,20 @@ function rectCells(x0, y0, w, h) {
   return cells;
 }
 
+// Celda de camara a excavar: la SOIL frontera (adyacente a la red) MAS CERCANA al nido.
+// Cavar de cerca hacia afuera mantiene el frente contiguo y alcanzable por el paso-que-
+// acerca de los diggers (si se elige una celda que exige rodeo, el greedy nunca llega y
+// el digger queda trabado ocupando su cupo para siempre -> camara eterna).
 function firstDiggableCell(world, cells) {
+  const nx = world.nest[0], ny = world.nest[1];
+  let best = null, bd = Infinity;
   for (const c of cells) {
-    if (cellAt(world, c[0], c[1]) === CELL.SOIL && bordersNetwork(world, c[0], c[1])) return [c[0], c[1]];
+    if (cellAt(world, c[0], c[1]) === CELL.SOIL && bordersNetwork(world, c[0], c[1])) {
+      const d = mdist(c[0], c[1], nx, ny);
+      if (d < bd) { bd = d; best = c; }
+    }
   }
-  return null;
+  return best ? [best[0], best[1]] : null;
 }
 
 function allPassable(world, cells) {

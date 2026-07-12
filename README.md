@@ -24,6 +24,16 @@ Un **diorama viviente de una colonia de hormigas**: corte lateral voxel del horm
 
 La emergencia es el juego: el primer hallazgo casual de comida siembra un rastro que se auto-refuerza. Con comida entregada la reina pone huevos, la colonia crece y excava cámaras nuevas. Sin reglas globales — cada hormiga solo ve su vecindario.
 
+### Castas y cámaras
+
+- **Obreras y soldado**: vos fijás el **% de huevos soldado** (slider). Las soldado patrullan el nido y solo pelean; no forrajean ni excavan — un hormiguero militarizado crece menos *por diseño emergente*, no por penalización.
+- **Amenazas letales**: sin defensa, una amenaza mata obreras cercanas hasta expirar; las soldado la atacan (tiene HP visible — el marcador encoge con cada mordida) y la destruyen.
+- **Cámaras especializadas** que emergen al crecer: la **guardería** (tinte crema) acelera la incubación de huevos, y el **hongal** (jardín violeta de setas) produce comida bajo tierra cuando hay obreras cuidándolo — la colonia puede volverse autosuficiente.
+
+| Cámaras (guardería y hongal) | Combate |
+|---|---|
+| ![Cámaras](docs/screenshots/camaras.png) | ![Combate](docs/screenshots/combate.png) |
+
 ### Todo es dato (y está sellado)
 
 Balance completo en [`game/GAME.md`](game/GAME.md) — especies, feromonas (evaporación/difusión/depósito), colonia, terreno, paleta, textos — validado por el perfil [`antfarm`](game/profiles/antfarm.js) y **sellado con `dataSha256`** (game-protocol ≥ v2.19): el lint detecta cualquier edición no re-sellada.

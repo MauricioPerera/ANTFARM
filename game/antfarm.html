@@ -37,6 +37,11 @@
   #modes button.active { background: var(--btn-bg-active); color: var(--btn-fg-active); border-color: transparent; font-weight: 600; }
   #actions { margin-top: 10px; }
 
+  #soldierCtl { margin-top: 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  #soldierCtl label { flex: 0 0 auto; opacity: 0.85; }
+  #soldierCtl input[type=range] { flex: 1 1 auto; accent-color: var(--accent); }
+  #soldierCtl #soldierVal { flex: 0 0 34px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
+
   #hud {
     position: fixed; bottom: 12px; left: 12px; z-index: 10;
     font-family: "Segoe UI", system-ui, sans-serif; color: var(--panel-fg);
@@ -47,7 +52,9 @@
   }
   #hud .hud-clock { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 15px; }
   #hud .hud-pop { color: #ffd9a8; font-weight: 700; }
+  #hud .hud-caste { color: #d8c4ff; font-weight: 600; }
   #hud .hud-food { color: #f2c98a; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #hud .hud-deaths { color: #d98a8a; font-weight: 600; font-variant-numeric: tabular-nums; }
   #hud .hud-mode { color: #e6d6c4; font-weight: 600; }
   #hud .hud-keys { opacity: 0.55; }
 
@@ -83,6 +90,11 @@
     <button data-mode="stone">Piedra (2)</button>
     <button data-mode="threat">Amenaza (3)</button>
   </div>
+  <div id="soldierCtl">
+    <label id="soldierLbl" for="soldierSlider">Proporcion de soldados</label>
+    <input type="range" id="soldierSlider" min="0" max="0.5" step="0.05" value="0.2">
+    <span id="soldierVal">20%</span>
+  </div>
   <div id="actions">
     <button id="newColony" type="button">Nueva colonia</button>
   </div>
@@ -113,6 +125,9 @@ start({
   panel: document.getElementById('inspect'),
   notice: document.getElementById('notice'),
   newColonyBtn: document.getElementById('newColony'),
+  soldierSlider: document.getElementById('soldierSlider'),
+  soldierVal: document.getElementById('soldierVal'),
+  soldierLbl: document.getElementById('soldierLbl'),
 });
 </script>
 </body>
