@@ -1,6 +1,6 @@
 # ANTFARM
 
-🐜 **Play it: serve the repo statically and open `game/antfarm.html`** (e.g. `python -m http.server` → `http://localhost:8000/game/antfarm.html`).
+🐜 **[Play online / Jugar online](https://mauricioperera.github.io/ANTFARM/)** · runs in the browser, no install (or serve the repo statically and open `game/antfarm.html`).
 
 **English** — A living ant-colony diorama: a voxel cross-section of an anthill where worker ants dig tunnels, forage for crumbs and leave pheromone trails that other ants follow. Useful trails reinforce into glowing amber highways; abandoned ones evaporate. You are the environment, not the commander: place food, stones and the occasional threat, then watch the colony organize itself. Emergence is not scripted — it is **frozen-test verified** (deliveries, connected trail, reinforcement, growth, flight, expansion) on a [KDD](https://github.com/MauricioPerera/KDD) template instance with all content as sealed data ([GAME Protocol](https://github.com/MauricioPerera/game-protocol) v2.19, `dataSha256`). The game was designed with the `game_planner` skill and built by an autonomous multi-agent pipeline. Version history: [CHANGELOG.md](CHANGELOG.md).
 
