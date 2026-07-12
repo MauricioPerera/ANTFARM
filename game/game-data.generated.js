@@ -1437,7 +1437,7 @@ window.GAME = {
     "h": 40,
     "surfaceRows": 6,
     "digSec": 2.5,
-    "threatSec": 22,
+    "threatSec": 45,
     "nest": [
       32,
       22

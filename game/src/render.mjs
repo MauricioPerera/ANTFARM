@@ -80,6 +80,7 @@ export function start(opts = {}) {
   const terrainGroup = new THREE.Group(); scene.add(terrainGroup); // terreno estatico
   const chamberGroup = new THREE.Group(); scene.add(chamberGroup); // tinte + hongal de camaras
   const antGroup = new THREE.Group(); scene.add(antGroup);         // hormigas
+  const queenGroup = new THREE.Group(); scene.add(queenGroup);     // la reina
   const propGroup = new THREE.Group(); scene.add(propGroup);       // huevos/migas
   const threatGroup = new THREE.Group(); scene.add(threatGroup);   // amenazas
   scene.add(makeBackWall());
@@ -245,6 +246,21 @@ export function start(opts = {}) {
     for (const [id, e] of antEntries) {
       if (!seen.has(id)) { antGroup.remove(e.g); antEntries.delete(id); }
     }
+  }
+
+  // ---- La reina: prefab 'queen' (grande) en el nido, visible solo con vida --
+  let queenMesh = null;
+  function updateQueen() {
+    const q = col.queen;
+    if (!q) { if (queenMesh) queenMesh.visible = false; return; }
+    if (!queenMesh) {
+      queenMesh = prefabInstance('queen', 0.28);
+      queenMesh.quaternion.copy(_q1); // erguida, corona hacia arriba
+      queenMesh.userData.isQueen = true;
+      queenGroup.add(queenMesh);
+    }
+    queenMesh.visible = !!q.alive; // muerta -> no se dibuja
+    if (q.alive) queenMesh.position.set(wx(q.x), wy(q.y), FRONT + 0.15);
   }
 
   // ---- Huevos (nido) + migas (comida en superficie) ------------------------
@@ -418,20 +434,29 @@ export function start(opts = {}) {
   }
   function onUp() { dragging = false; }
 
-  // Hover sobre una hormiga -> tooltip nombre + estado.
+  // Hover sobre la reina o una hormiga -> tooltip. La reina tiene prioridad.
   const panel = opts.panel || document.getElementById('inspect');
+  function showTip(ev, title, sub) {
+    if (!panel) return;
+    panel.innerHTML = `<div class="ins-h">${title}</div><div class="ins-sub">${sub}</div>`;
+    panel.style.display = 'block';
+    panel.style.left = (ev.clientX + 14) + 'px';
+    panel.style.top = (ev.clientY + 14) + 'px';
+  }
   function hoverAnt(ev) {
     raycaster.setFromCamera(ndc(ev), camera);
+    // La reina primero (objeto grande, unico).
+    if (queenMesh && queenMesh.visible && raycaster.intersectObject(queenMesh, true).length) {
+      showTip(ev, TEXTS.queen, '♥×' + (col.queen ? col.queen.hp : 0));
+      return;
+    }
     const hits = raycaster.intersectObjects(antGroup.children, true);
     let id = null;
     for (const h of hits) { let o = h.object; while (o && id == null) { if (o.userData.antId != null) id = o.userData.antId; o = o.parent; } if (id != null) break; }
     if (id == null) { if (panel) panel.style.display = 'none'; return; }
     const info = antInfo(col, id);
-    if (!info || !panel) return;
-    panel.innerHTML = `<div class="ins-h">${info.name}</div><div class="ins-sub">${TEXTS[info.state] || info.state}</div>`;
-    panel.style.display = 'block';
-    panel.style.left = (ev.clientX + 14) + 'px';
-    panel.style.top = (ev.clientY + 14) + 'px';
+    if (!info) return;
+    showTip(ev, info.name, TEXTS[info.state] || info.state);
   }
 
   // ---- Aviso breve ---------------------------------------------------------
@@ -456,19 +481,36 @@ export function start(opts = {}) {
     for (const a of col.ants) { if (a.caste === 'soldier') soldier++; else worker++; }
     return { worker, soldier };
   }
+  // Estado de la reina para el HUD (presentacion pura; los datos salen de col.queen).
+  function queenStatus() {
+    const q = col.queen;
+    if (!q) return '';
+    if (!q.alive) return `${TEXTS.queenDead} · ${Math.ceil(q.replacingLeft || 0)}s`;
+    if (world.threats.length > 0) return `${TEXTS.queenDanger} ♥×${q.hp}`;
+    return 'a salvo ♥×' + q.hp;
+  }
   function updateHUD() {
     if (!hud) return;
     const cc = casteCounts();
     const deaths = col.deaths || 0;
+    const qs = queenStatus();
     hud.innerHTML =
       `<span class="hud-clock">${fmtClock()}</span>` +
       `<span class="hud-pop">${TEXTS.ants} ${col.ants.length}</span>` +
       `<span class="hud-caste">${TEXTS.worker} ${cc.worker} · ${TEXTS.soldier} ${cc.soldier}</span>` +
+      (qs ? `<span class="hud-queen">${TEXTS.queen}: ${qs}</span>` : '') +
       `<span class="hud-food">${TEXTS.foodStored} ${world.foodStored}</span>` +
       `<span class="hud-deaths">✝ ${deaths}</span>` +
       `<span class="hud-mode">modo: ${TEXTS[mode] || mode}</span>` +
       `<span class="hud-keys">1 ${TEXTS.food} · 2 ${TEXTS.stone} · 3 ${TEXTS.threat} · E ${TEXTS.observe} · drag orbita · rueda zoom · WASD paneo</span>`;
     highlightModeButtons();
+  }
+  // Aviso breve al RENACER la reina (transicion muerta -> viva). Solo presentacion.
+  let lastQueenAlive = col.queen ? col.queen.alive : true;
+  function checkQueenRebirth() {
+    const alive = col.queen ? col.queen.alive : true;
+    if (alive && !lastQueenAlive) showNotice(TEXTS.newQueen);
+    lastQueenAlive = alive;
   }
 
   // ---- Proporcion de soldados: slider en caliente -> col.policy.soldierRatio --
@@ -543,8 +585,10 @@ export function start(opts = {}) {
     if (chamberAcc >= 0.5) { chamberAcc = 0; refreshChambersIfChanged(); }
     refreshPropsIfChanged();
     updateAnts();
+    updateQueen();
     updateThreats(clock);
     refreshPheromones();
+    checkQueenRebirth();
     applyDayNight();
     updateHUD();
   }
@@ -564,6 +608,7 @@ export function start(opts = {}) {
   rebuildProps(); lastPropsSig = propsSig();
   rebuildChambers(); lastChamberSig = chambersSig();
   updateAnts();
+  updateQueen();
   refreshPheromones();
   applyDayNight();
   updateHUD();
@@ -597,8 +642,10 @@ export function start(opts = {}) {
     refreshChambersIfChanged();
     refreshPropsIfChanged();
     updateAnts();
+    updateQueen();
     updateThreats(clock);
     refreshPheromones();
+    checkQueenRebirth();
     applyDayNight();
     updateHUD();
     renderer.render(scene, camera);
@@ -640,6 +687,10 @@ export function start(opts = {}) {
     save, clearSave,
     fps: () => lastFps,
     setMode, setTimeOfDay, setSoldierRatio,
+    queen: () => {
+      const q = col.queen;
+      return q ? { alive: !!q.alive, hp: q.hp, replacingLeft: q.replacingLeft, x: q.x, y: q.y } : null;
+    },
   };
   window.AF = AF;
   return AF;

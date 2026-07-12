@@ -2,12 +2,12 @@
 version: '0.1'
 name: ANTFARM
 profile: antfarm
-dataSha256: '3a202c966ead344ea9f7563b6ae9d72c0c91f9bb7ace1f50b239593429465003'
+dataSha256: 'b4a9275241529166c45ecf3336a9d6bfa2ac328a481a3dc31b67369b23678785'
 description: 'Diorama voxel de una colonia de hormigas emergente. Corte lateral del hormiguero: la superficie con pasto y cielo, el nido enterrado y los tuneles. Las hormigas dejan feromonas que otras siguen; los rastros utiles se refuerzan y los abandonados se evaporan. God-game observacional: mira, no microgestiones.'
 species: {walkSpeed: 3.2, carrySpeed: 2.4, carryCapacity: 1, hungerSec: 90}
 pheromone: {evapRate: 0.06, diffuseRate: 0.12, deposit: 1, threshold: 0.05, followBias: 2.5}
 colony: {startAnts: 12, maxAnts: 320, larvaFoodCost: 3, eggSec: 25}
-terrain: {w: 64, h: 40, surfaceRows: 6, digSec: 2.5, threatSec: 22, nest: [32, 22]}
+terrain: {w: 64, h: 40, surfaceRows: 6, digSec: 2.5, threatSec: 45, nest: [32, 22]}
 palette:
   skyDay: [175, 205, 230]
   skyNight: [28, 34, 72]

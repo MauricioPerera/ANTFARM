@@ -34,6 +34,10 @@ La emergencia es el juego: el primer hallazgo casual de comida siembra un rastro
 |---|---|
 | ![Cámaras](docs/screenshots/camaras.png) | ![Combate](docs/screenshots/combate.png) |
 
+### La reina
+
+Los huevos los pone **la reina** (grande, con corona, en la cámara del nido) — y come de la despensa: sin comida almacenada, la puesta se pausa. Las amenazas ya no son estáticas: **invaden**, reptando por los túneles hacia el nido. Una invasión desatendida llega hasta la reina y la mata a mordidas (tiene ♥ visible en el HUD); tus soldado son sus guardaespaldas. Si cae, la colonia entra en duelo: sin puesta durante el período de reemplazo, hasta que cría una **reina nueva**. Protegela.
+
 ### Todo es dato (y está sellado)
 
 Balance completo en [`game/GAME.md`](game/GAME.md) — especies, feromonas (evaporación/difusión/depósito), colonia, terreno, paleta, textos — validado por el perfil [`antfarm`](game/profiles/antfarm.js) y **sellado con `dataSha256`** (game-protocol ≥ v2.19): el lint detecta cualquier edición no re-sellada.
