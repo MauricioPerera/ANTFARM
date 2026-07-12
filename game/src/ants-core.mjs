@@ -1,7 +1,9 @@
 // ants-core: comportamientos LOCALES de hormigas que producen EMERGENCIA de rastros.
 // ESM PURO: unico import = ./world-core.mjs. Sin Date, sin Math.random (PRNG mulberry32
 // con estado serializable en col.rngState). Todo JSON-serializable y determinista.
-// Contrato: knowledge/contracts/antfarm-ants.md
+// Contrato v1: knowledge/contracts/antfarm-ants.md
+// Contrato v2 (castas/camaras): knowledge/contracts/antfarm-castes.md
+// TODO lo nuevo se activa SOLO si game.CASTES existe; sin esa clave -> v1 EXACTO.
 
 import { cellAt, isPassable, depositPheromone, pheromoneAt, digProgress, CELL } from './world-core.mjs';
 
@@ -29,41 +31,59 @@ export function createColony({ seed }) {
   return { ants: [], eggs: [], nextId: 1, nameIdx: 0, rngState: (seed >>> 0) };
 }
 
-function makeAnt(col, game, x, y, state) {
+function makeAnt(col, game, x, y, state, caste) {
   const names = game.NAMES;
   const name = names[col.nameIdx % names.length];
   col.nameIdx += 1;
-  return { id: col.nextId++, name, x, y, state, carrying: false, dir: 0, move: 0, digTarget: null };
+  const ant = { id: col.nextId++, name, x, y, state, carrying: false, dir: 0, move: 0, digTarget: null };
+  if (caste) ant.caste = caste;
+  return ant;
 }
 
 export function initColony(col, world, game) {
   const [nx, ny] = world.nest;
   col.nameIdx = 0;
+  const caste = game.CASTES ? 'worker' : undefined;
   for (let i = 0; i < game.COLONY.startAnts; i++) {
-    col.ants.push(makeAnt(col, game, nx, ny, 'inNest'));
+    col.ants.push(makeAnt(col, game, nx, ny, 'inNest', caste));
+  }
+  if (game.CASTES) {
+    if (!col.policy) col.policy = { soldierRatio: game.CASTES.soldierRatio };
+    col.deaths = 0;
+    col.chambers = [];
+    col.age = 0;
   }
 }
 
 export function antInfo(col, id) {
   for (const a of col.ants) {
-    if (a.id === id) return { name: a.name, state: a.state, x: a.x, y: a.y, carrying: a.carrying };
+    if (a.id === id) return { name: a.name, state: a.state, x: a.x, y: a.y, carrying: a.carrying, caste: a.caste };
   }
   return null;
 }
 
 export function tickColony(col, world, game, dt) {
-  for (let i = 0; i < col.ants.length; i++) tickAnt(col, world, game, dt, col.ants[i]);
+  const castes = !!game.CASTES;
+  if (castes) col.age = (col.age || 0) + dt;
+  for (let i = 0; i < col.ants.length; i++) {
+    const ant = col.ants[i];
+    if (castes && ant.caste === 'soldier') tickSoldier(col, world, game, dt, ant);
+    else tickAnt(col, world, game, dt, ant);
+  }
+  if (castes) resolveCombat(col, world, game, dt);
+  if (castes) manageChambers(col, world, game);
   maybeDig(col, world, game, dt);
-  reproduce(col, world, game);
+  reproduce(col, world, game, dt);
+  if (castes) tendFungus(col, world, game, dt);
   hatchEggs(col, world, game, dt);
 }
 
 // ---------------------------------------------------------------------------
-// Movimiento por hormiga (reglas locales)
+// Movimiento por hormiga obrera (reglas locales) — comportamiento v1 intacto
 // ---------------------------------------------------------------------------
 
 function tickAnt(col, world, game, dt, ant) {
-  if (ant.state === 'digging') return; // lo progresa maybeDig
+  if (ant.state === 'digging' || ant.state === 'tending') return; // los progresan maybeDig / tendFungus
   updateThreat(world, ant);
   const flee = ant.state === 'fleeing';
   const speed = (flee || !ant.carrying) ? game.SPECIES.walkSpeed : game.SPECIES.carrySpeed;
@@ -176,7 +196,7 @@ function relabel(world, game, ant) {
 }
 
 // ---------------------------------------------------------------------------
-// Amenazas / huida
+// Amenazas / huida (obreras) — v1 intacto
 // ---------------------------------------------------------------------------
 
 function nearestThreat(world, ant, maxD) {
@@ -198,7 +218,90 @@ function updateThreat(world, ant) {
 }
 
 // ---------------------------------------------------------------------------
-// Excavacion (expansion del hormiguero)
+// SOLDADO (solo con game.CASTES): patrulla el nido y ataca amenazas.
+// Jamas foraging/following/carrying/digging/tending — solo patrolling/attacking.
+// ---------------------------------------------------------------------------
+
+function tickSoldier(col, world, game, dt, ant) {
+  const t = nearestThreat(world, ant, 1e9);
+  if (t && mdist(ant.x, ant.y, t.x, t.y) <= 1) {
+    ant.state = 'attacking';
+    t.hp = (t.hp ?? game.THREATCFG.hp) - game.CASTES.soldierPower * dt;
+    return; // planta y muerde; no se mueve
+  }
+  ant.state = t ? 'attacking' : 'patrolling';
+  ant.move = (ant.move || 0) + game.CASTES.soldierSpeed * dt;
+  let guard = 0;
+  while (ant.move >= 1 && guard < 8) {
+    ant.move -= 1;
+    guard += 1;
+    stepSoldier(col, world, game, ant, t);
+  }
+}
+
+function stepSoldier(col, world, game, ant, threat) {
+  const cands = passableNeighbors(world, ant.x, ant.y);
+  if (cands.length === 0) return;
+  const c = threat ? stepToward(cands, threat.x, threat.y) : patrolStep(col, world, game, ant, cands);
+  ant.dir = c.dir;
+  ant.x = c.x;
+  ant.y = c.y;
+}
+
+// Regla local: paso que reduce la distancia Manhattan al objetivo (sin pathfinding global).
+function stepToward(cands, tx, ty) {
+  let best = cands[0];
+  let bd = mdist(best.x, best.y, tx, ty);
+  for (const c of cands) {
+    const d = mdist(c.x, c.y, tx, ty);
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+
+// Paseo PRNG acotado al patrolRadius del nido (si se aleja, vuelve).
+function patrolStep(col, world, game, ant, cands) {
+  const nx = world.nest[0], ny = world.nest[1];
+  if (mdist(ant.x, ant.y, nx, ny) >= game.CASTES.patrolRadius) return stepToward(cands, nx, ny);
+  return cands[Math.floor(nextRand(col) * cands.length)];
+}
+
+// Amenaza letal: cada killSec una amenaza viva mata 1 no-soldado a dist<=killRadius
+// (la de menor id). Las amenazas con hp<=0 (mordidas por soldado) se remueven.
+function resolveCombat(col, world, game, dt) {
+  const T = game.THREATCFG;
+  const alive = [];
+  for (const t of world.threats) {
+    if ((t.hp ?? T.hp) <= 0) continue; // destruida por soldado
+    applyKill(col, game, dt, t);
+    alive.push(t);
+  }
+  world.threats = alive;
+}
+
+function applyKill(col, game, dt, t) {
+  const T = game.THREATCFG;
+  t.killAcc = (t.killAcc ?? T.killSec) + dt; // primer golpe apenas aparece la amenaza
+  while (t.killAcc >= T.killSec) {
+    t.killAcc -= T.killSec;
+    killOneVictim(col, t, T.killRadius);
+  }
+}
+
+function killOneVictim(col, t, killRadius) {
+  for (let i = 0; i < col.ants.length; i++) {
+    const a = col.ants[i];
+    if (a.caste === 'soldier') continue;
+    if (mdist(a.x, a.y, t.x, t.y) <= killRadius) {
+      col.ants.splice(i, 1);
+      col.deaths += 1;
+      return;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Excavacion (expansion del hormiguero + camaras) — v1 intacto sin CASTES
 // ---------------------------------------------------------------------------
 
 function maybeDig(col, world, game, dt) {
@@ -209,10 +312,19 @@ function maybeDig(col, world, game, dt) {
   if (col.ants.length <= game.COLONY.startAnts || diggers >= MAX_DIGGERS) return;
   const ant = pickIdleNearNest(col, world);
   if (!ant) return;
-  const target = findDigTarget(world);
+  const target = nextDigTarget(col, world, game);
   if (!target) return;
   ant.state = 'digging';
   ant.digTarget = target;
+}
+
+// Con camara pendiente, los diggers atacan sus celdas; si no, expansion v1.
+function nextDigTarget(col, world, game) {
+  if (game.CASTES && col.pending) {
+    const cell = firstDiggableCell(world, col.pending.cells);
+    if (cell) return cell;
+  }
+  return findDigTarget(world);
 }
 
 function progressDig(col, world, game, dt, ant) {
@@ -243,7 +355,8 @@ function moveToward(col, world, ant, tx, ty) {
 
 function pickIdleNearNest(col, world) {
   for (const a of col.ants) {
-    if (a.state === 'digging' || a.state === 'fleeing' || a.carrying) continue;
+    if (a.caste === 'soldier') continue;
+    if (a.state === 'digging' || a.state === 'fleeing' || a.state === 'tending' || a.carrying) continue;
     if (mdist(a.x, a.y, world.nest[0], world.nest[1]) <= 2) return a;
   }
   return null;
@@ -270,25 +383,174 @@ function findDigTarget(world) {
 }
 
 // ---------------------------------------------------------------------------
-// Crecimiento de la colonia (huevos -> obreras)
+// CAMARAS especializadas (solo con game.CASTES): emergen al cruzar atAnts.
 // ---------------------------------------------------------------------------
 
-// Un huevo a la vez (la incubacion pacea el gasto: la comida entregada se acumula).
-function reproduce(col, world, game) {
+function manageChambers(col, world, game) {
+  if (!col.pending) startChamber(col, world, game);
+  if (col.pending && allPassable(world, col.pending.cells)) {
+    col.chambers.push({ type: col.pending.type, cells: col.pending.cells });
+    col.pending = null;
+  }
+}
+
+function startChamber(col, world, game) {
+  for (const cfg of game.CHAMBERS) {
+    if (col.ants.length < cfg.atAnts) continue;
+    if (hasChamber(col, cfg.type)) continue;
+    const cells = findChamberBlock(world, cfg.w, cfg.h);
+    if (cells) col.pending = { type: cfg.type, cells };
+    return; // una camara en curso a la vez
+  }
+}
+
+// Bloque w x h de SOIL contiguo a la red del nido, ubicacion determinista
+// (escaneo desde la superficie hacia abajo, centrado en el nido).
+function findChamberBlock(world, w, h) {
+  const nx = world.nest[0];
+  for (let y = world.surfaceRows; y <= world.h - h; y++) {
+    for (let x = nx - 8; x + w - 1 <= nx + 8; x++) {
+      if (x < 0) continue;
+      if (blockAllSoil(world, x, y, w, h) && blockBordersNetwork(world, x, y, w, h)) {
+        return rectCells(x, y, w, h);
+      }
+    }
+  }
+  return null;
+}
+
+function blockAllSoil(world, x0, y0, w, h) {
+  for (let y = y0; y < y0 + h; y++) {
+    for (let x = x0; x < x0 + w; x++) {
+      if (cellAt(world, x, y) !== CELL.SOIL) return false;
+    }
+  }
+  return true;
+}
+
+function blockBordersNetwork(world, x0, y0, w, h) {
+  for (let y = y0; y < y0 + h; y++) {
+    for (let x = x0; x < x0 + w; x++) {
+      if (bordersNetwork(world, x, y)) return true;
+    }
+  }
+  return false;
+}
+
+function rectCells(x0, y0, w, h) {
+  const cells = [];
+  for (let y = y0; y < y0 + h; y++) {
+    for (let x = x0; x < x0 + w; x++) cells.push([x, y]);
+  }
+  return cells;
+}
+
+function firstDiggableCell(world, cells) {
+  for (const c of cells) {
+    if (cellAt(world, c[0], c[1]) === CELL.SOIL && bordersNetwork(world, c[0], c[1])) return [c[0], c[1]];
+  }
+  return null;
+}
+
+function allPassable(world, cells) {
+  for (const c of cells) if (!isPassable(world, c[0], c[1])) return false;
+  return true;
+}
+
+function hasChamber(col, type) {
+  for (const c of col.chambers) if (c.type === type) return true;
+  return false;
+}
+
+function findChamber(col, type) {
+  for (const c of col.chambers) if (c.type === type) return c;
+  return null;
+}
+
+function chamberCfg(game, type) {
+  for (const c of game.CHAMBERS) if (c.type === type) return c;
+  return null;
+}
+
+// Hongal: obreras ociosas cuidan (hasta tendersNeeded+1); con >= tendersNeeded
+// el cultivo produce comida subterranea.
+function tendFungus(col, world, game, dt) {
+  const ch = findChamber(col, 'fungus');
+  if (!ch) return;
+  const cfg = chamberCfg(game, 'fungus');
+  const want = cfg.tendersNeeded + 1;
+  let tenders = countTenders(col);
+  for (let i = 0; i < col.ants.length && tenders < want; i++) {
+    const a = col.ants[i];
+    if (isIdleWorker(a)) { assignTending(a, ch); tenders += 1; }
+  }
+  if (tenders >= cfg.tendersNeeded) {
+    world.foodStored += cfg.ratePerHour * (dt / game.SIM.dayLengthSec * 24);
+  }
+}
+
+function countTenders(col) {
+  let n = 0;
+  for (const a of col.ants) if (a.state === 'tending') n += 1;
+  return n;
+}
+
+function isIdleWorker(a) {
+  if (a.caste === 'soldier') return false;
+  return a.state === 'foraging' || a.state === 'inNest' || a.state === 'following';
+}
+
+function assignTending(a, ch) {
+  a.state = 'tending';
+  a.carrying = false;
+  a.digTarget = null;
+  a.x = ch.cells[0][0];
+  a.y = ch.cells[0][1];
+}
+
+// ---------------------------------------------------------------------------
+// Crecimiento de la colonia (huevos -> obreras/soldado)
+// ---------------------------------------------------------------------------
+
+// v1: un huevo a la vez (la incubacion pacea el gasto). Con guarderia (CASTES) la
+// puesta se libera a una nidada (varios huevos en incubacion simultanea).
+function reproduce(col, world, game, dt) {
   const C = game.COLONY;
   if (col.eggs.length > 0) return;
+  if (game.CASTES && world.threats.length > 0) return; // amenaza viva: el asedio frena la cria
   if (world.foodStored < C.larvaFoodCost) return;
   if (col.ants.length + col.eggs.length >= C.maxAnts) return;
   world.foodStored -= C.larvaFoodCost;
-  col.eggs.push({ tLeft: C.eggSec, x: world.nest[0], y: world.nest[1] });
+  const egg = { tLeft: eggIncubation(col, game, dt), x: world.nest[0], y: world.nest[1] };
+  if (game.CASTES) egg.caste = nextRand(col) < col.policy.soldierRatio ? 'soldier' : 'worker';
+  col.eggs.push(egg);
+}
+
+// La guarderia acelera la incubacion (tope eggSec * eggMul) y ademas SINCRONIZA la
+// cria: los huevos eclosionan en una cadencia estable (multiplos de eggSec*eggMul de
+// col.age), como la puesta sincronizada real de un hormiguero. tLeft <= eggSec*eggMul.
+function eggIncubation(col, game, dt) {
+  if (game.CASTES) {
+    const cfg = chamberCfg(game, 'nursery');
+    if (cfg && hasChamber(col, 'nursery')) {
+      const period = game.COLONY.eggSec * cfg.eggMul;
+      // +dt compensa el decremento del mismo tick de puesta: la eclosion cae en la grilla.
+      return period - ((col.age || 0) % period) + dt;
+    }
+  }
+  return game.COLONY.eggSec;
 }
 
 function hatchEggs(col, world, game, dt) {
   const remain = [];
   for (const e of col.eggs) {
     e.tLeft -= dt;
-    if (e.tLeft <= 0) col.ants.push(makeAnt(col, game, e.x, e.y, 'inNest'));
+    if (e.tLeft <= 0) col.ants.push(makeAnt(col, game, e.x, e.y, hatchState(e), e.caste));
     else remain.push(e);
   }
   col.eggs = remain;
+}
+
+function hatchState(e) {
+  return e.caste === 'soldier' ? 'patrolling' : 'inNest';
 }

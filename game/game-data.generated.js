@@ -23,6 +23,20 @@ window.GAME = {
         46
       ]
     },
+    "chitinDark": {
+      "color": [
+        44,
+        26,
+        20
+      ]
+    },
+    "mandible": {
+      "color": [
+        30,
+        18,
+        14
+      ]
+    },
     "leg": {
       "color": [
         50,
@@ -49,6 +63,20 @@ window.GAME = {
         240,
         230,
         206
+      ]
+    },
+    "fungusCap": {
+      "color": [
+        206,
+        150,
+        168
+      ]
+    },
+    "fungusStem": {
+      "color": [
+        232,
+        224,
+        198
       ]
     }
   },
@@ -140,6 +168,153 @@ window.GAME = {
         }
       ]
     },
+    "soldier": {
+      "size": [
+        3,
+        3,
+        6
+      ],
+      "cells": [
+        {
+          "x": 1,
+          "y": 1,
+          "z": 0,
+          "m": "chitinDark"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 0,
+          "m": "chitinDark"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 0,
+          "m": "chitinDark"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 0,
+          "m": "chitinDark"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 1,
+          "m": "chitinDark"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 1,
+          "m": "chitinDark"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 1,
+          "m": "chitinDark"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 1,
+          "m": "chitinDark"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 2,
+          "m": "chitinDark"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 5,
+          "m": "chitinLight"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 5,
+          "m": "mandible"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 5,
+          "m": "mandible"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 2,
+          "m": "leg"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "z": 2,
+          "m": "leg"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 3,
+          "m": "leg"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "z": 3,
+          "m": "leg"
+        }
+      ]
+    },
     "food": {
       "size": [
         2,
@@ -163,6 +338,57 @@ window.GAME = {
         1
       ],
       "fill": "egg"
+    },
+    "fungus": {
+      "size": [
+        3,
+        3,
+        3
+      ],
+      "cells": [
+        {
+          "x": 1,
+          "y": 1,
+          "z": 0,
+          "m": "fungusStem"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 1,
+          "m": "fungusStem"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 2,
+          "m": "fungusCap"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 2,
+          "m": "fungusCap"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 2,
+          "m": "fungusCap"
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "z": 2,
+          "m": "fungusCap"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 2,
+          "m": "fungusCap"
+        }
+      ]
     }
   },
   "STRUCTURES": {
@@ -170,6 +396,18 @@ window.GAME = {
       "place": [
         {
           "prefab": "ant",
+          "at": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "soldier": {
+      "place": [
+        {
+          "prefab": "soldier",
           "at": [
             0,
             0,
@@ -206,6 +444,18 @@ window.GAME = {
       "place": [
         {
           "prefab": "egg",
+          "at": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "fungus": {
+      "place": [
+        {
+          "prefab": "fungus",
           "at": [
             0,
             0,
@@ -284,6 +534,161 @@ window.GAME = {
           "y": 0,
           "z": 1,
           "m": "leg"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 2,
+          "m": "leg"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "z": 2,
+          "m": "leg"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 3,
+          "m": "leg"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "z": 3,
+          "m": "leg"
+        }
+      ]
+    },
+    "soldier": {
+      "count": 23,
+      "bounds": {
+        "min": [
+          0,
+          0,
+          0
+        ],
+        "max": [
+          2,
+          2,
+          5
+        ]
+      },
+      "voxels": [
+        {
+          "x": 1,
+          "y": 1,
+          "z": 0,
+          "m": "chitinDark"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 0,
+          "m": "chitinDark"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 0,
+          "m": "chitinDark"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 0,
+          "m": "chitinDark"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 1,
+          "m": "chitinDark"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 1,
+          "m": "chitinDark"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 1,
+          "m": "chitinDark"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 1,
+          "m": "chitinDark"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 2,
+          "m": "chitinDark"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 5,
+          "m": "chitinLight"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 5,
+          "m": "mandible"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 5,
+          "m": "mandible"
         },
         {
           "x": 0,
@@ -535,6 +940,65 @@ window.GAME = {
           "m": "egg"
         }
       ]
+    },
+    "fungus": {
+      "count": 7,
+      "bounds": {
+        "min": [
+          0,
+          0,
+          0
+        ],
+        "max": [
+          2,
+          2,
+          2
+        ]
+      },
+      "voxels": [
+        {
+          "x": 1,
+          "y": 1,
+          "z": 0,
+          "m": "fungusStem"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 1,
+          "m": "fungusStem"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 2,
+          "m": "fungusCap"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 2,
+          "m": "fungusCap"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 2,
+          "m": "fungusCap"
+        },
+        {
+          "x": 1,
+          "y": 0,
+          "z": 2,
+          "m": "fungusCap"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 2,
+          "m": "fungusCap"
+        }
+      ]
     }
   },
   "SPECIES": {
@@ -617,7 +1081,15 @@ window.GAME = {
     "fleeing": "Huyendo",
     "inNest": "En el nido",
     "newColony": "Nueva colonia",
-    "saved": "Guardado"
+    "saved": "Guardado",
+    "worker": "Obrera",
+    "soldier": "Soldado",
+    "patrolling": "Patrullando",
+    "attacking": "Atacando",
+    "tending": "Cuidando el hongal",
+    "nursery": "Guarderia",
+    "fungus": "Hongal",
+    "soldierRatio": "Proporcion de soldados"
   },
   "NAMES": [
     "Ambar",
@@ -646,5 +1118,33 @@ window.GAME = {
     "Ximo",
     "Yago",
     "Zoe"
+  ],
+  "CASTES": {
+    "soldierRatio": 0.2,
+    "soldierSpeed": 2.8,
+    "soldierPower": 4,
+    "patrolRadius": 6
+  },
+  "THREATCFG": {
+    "hp": 60,
+    "killRadius": 2,
+    "killSec": 3
+  },
+  "CHAMBERS": [
+    {
+      "type": "nursery",
+      "atAnts": 8,
+      "w": 4,
+      "h": 3,
+      "eggMul": 0.6
+    },
+    {
+      "type": "fungus",
+      "atAnts": 40,
+      "w": 6,
+      "h": 3,
+      "ratePerHour": 6,
+      "tendersNeeded": 2
+    }
   ]
 };

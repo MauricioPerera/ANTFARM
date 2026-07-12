@@ -97,6 +97,58 @@
     if (!(num(p.glowMax) && p.glowMax > 0 && p.glowMax <= 1)) err('palette.glowMax debe estar en (0,1]: ' + p.glowMax);
   }
 
+  // af-castes: la casta soldado. soldierRatio en [0,0.5) (default del slider); soldierSpeed > 0;
+  // soldierPower > 0; patrolRadius entero >= 3.
+  function ruleCastes({ data, add }) {
+    if (!('castes' in data)) return;
+    const c = data.castes || {};
+    const err = m => add('error', 'af-castes', m);
+    if (!(num(c.soldierRatio) && c.soldierRatio >= 0 && c.soldierRatio < 0.5)) err('castes.soldierRatio debe estar en [0,0.5): ' + c.soldierRatio);
+    if (!(num(c.soldierSpeed) && c.soldierSpeed > 0)) err('castes.soldierSpeed debe ser > 0: ' + c.soldierSpeed);
+    if (!(num(c.soldierPower) && c.soldierPower > 0)) err('castes.soldierPower debe ser > 0: ' + c.soldierPower);
+    if (!(int(c.patrolRadius) && c.patrolRadius >= 3)) err('castes.patrolRadius debe ser entero >= 3: ' + c.patrolRadius);
+  }
+
+  // af-threat: la amenaza letal. hp > 0; killRadius entero >= 1; killSec > 0; y ademas
+  // hp / castes.soldierPower < terrain.threatSec (una soldado sola llega a matarla a tiempo).
+  function ruleThreat({ data, add }) {
+    if (!('threatCfg' in data)) return;
+    const t = data.threatCfg || {};
+    const err = m => add('error', 'af-threat', m);
+    if (!(num(t.hp) && t.hp > 0)) err('threatCfg.hp debe ser > 0: ' + t.hp);
+    if (!(int(t.killRadius) && t.killRadius >= 1)) err('threatCfg.killRadius debe ser entero >= 1: ' + t.killRadius);
+    if (!(num(t.killSec) && t.killSec > 0)) err('threatCfg.killSec debe ser > 0: ' + t.killSec);
+    const power = data.castes && data.castes.soldierPower;
+    const threatSec = data.terrain && data.terrain.threatSec;
+    if (num(t.hp) && num(power) && power > 0 && num(threatSec) && !(t.hp / power < threatSec))
+      err('threatCfg.hp/castes.soldierPower (' + (t.hp / power) + ') debe ser < terrain.threatSec (' + threatSec + '): una soldado sola debe poder matarla');
+  }
+
+  // af-chambers: lista de camaras (>=2, tipos unicos, incluye nursery y fungus). atAnts entero
+  // CRECIENTE; w >= 3, h >= 2 (enteros). nursery.eggMul en (0,1); fungus.ratePerHour > 0 y
+  // fungus.tendersNeeded entero >= 1.
+  function ruleChambers({ data, add }) {
+    if (!('chambers' in data)) return;
+    const ch = data.chambers;
+    const err = m => add('error', 'af-chambers', m);
+    if (!Array.isArray(ch) || ch.length < 2) { err('chambers debe ser una lista de >=2 camaras'); return; }
+    const types = ch.map(x => x && x.type);
+    if (!(types.includes('nursery') && types.includes('fungus'))) err('chambers debe incluir los tipos nursery y fungus');
+    if (new Set(types).size !== types.length) err('chambers: los tipos deben ser unicos: ' + JSON.stringify(types));
+    let prev = 0;
+    for (const x of ch) {
+      const c = x || {};
+      if (!(int(c.atAnts) && c.atAnts > prev)) err('chambers.' + c.type + '.atAnts debe ser entero y creciente: ' + c.atAnts);
+      else prev = c.atAnts;
+      if (!(int(c.w) && c.w >= 3 && int(c.h) && c.h >= 2)) err('chambers.' + c.type + ' muy chica (w>=3, h>=2): ' + JSON.stringify([c.w, c.h]));
+    }
+    const nursery = ch.find(x => x && x.type === 'nursery') || {};
+    if (!(num(nursery.eggMul) && nursery.eggMul > 0 && nursery.eggMul < 1)) err('nursery.eggMul debe estar en (0,1): ' + nursery.eggMul);
+    const fungus = ch.find(x => x && x.type === 'fungus') || {};
+    if (!(num(fungus.ratePerHour) && fungus.ratePerHour > 0)) err('fungus.ratePerHour debe ser > 0: ' + fungus.ratePerHour);
+    if (!(int(fungus.tendersNeeded) && fungus.tendersNeeded >= 1)) err('fungus.tendersNeeded debe ser entero >= 1: ' + fungus.tendersNeeded);
+  }
+
   // af-sim: reloj del diorama. dayLengthSec > 0.
   function ruleSim({ data, add }) {
     if (!('sim' in data)) return;
@@ -109,7 +161,8 @@
     if (!('texts' in data)) return;
     const t = data.texts || {};
     for (const k of ['food', 'stone', 'threat', 'observe', 'ants', 'foodStored', 'carrying', 'foraging',
-      'digging', 'following', 'fleeing', 'inNest', 'newColony', 'saved'])
+      'digging', 'following', 'fleeing', 'inNest', 'newColony', 'saved',
+      'worker', 'soldier', 'patrolling', 'attacking', 'tending', 'nursery', 'fungus', 'soldierRatio'])
       if (!(typeof t[k] === 'string' && t[k].length > 0)) add('error', 'af-texts', 'texts.' + k + ' faltante o vacio');
   }
 
@@ -130,14 +183,18 @@
     { key: 'SIM', from: 'sim' },
     { key: 'TEXTS', from: 'texts' },
     { key: 'NAMES', from: 'names', default: [] },
+    { key: 'CASTES', from: 'castes' },
+    { key: 'THREATCFG', from: 'threatCfg' },
+    { key: 'CHAMBERS', from: 'chambers', default: [] },
   ];
 
   return {
     id: 'antfarm',
     specVersion: '0.1',
     sections: [
-      'Overview', 'Species', 'Pheromone', 'Colony', 'Terrain', 'Palette', 'Sim',
-      'Texts', 'Names', 'Materials', 'Prefabs', 'Structures', "Do's and Don'ts",
+      'Overview', 'Species', 'Castes', 'Pheromone', 'Colony', 'Chambers', 'Terrain',
+      'Threat', 'Palette', 'Sim', 'Texts', 'Names', 'Materials', 'Prefabs',
+      'Structures', "Do's and Don'ts",
     ],
     required: ['version', 'name', 'profile'],
     // Reutiliza las referencias del perfil voxel (prefab/structure -> materials/prefabs).
@@ -145,6 +202,7 @@
     // Reutiliza las reglas voxel (materiales, prefabs, estructuras) y agrega las de ANTFARM.
     rules: (voxel.rules || []).concat([
       rulePheromone, ruleTerrain, ruleSpecies, ruleColony, rulePalette, ruleSim, ruleTexts, ruleNames,
+      ruleCastes, ruleThreat, ruleChambers,
     ]),
     // Reutiliza el derive voxel (MATERIALS/PREFABS/STRUCTURES/VOXELS) y agrega las colecciones de ANTFARM.
     derive: (voxel.derive || []).concat(afDerive),
