@@ -110,10 +110,22 @@ export function start(opts = {}) {
   // Estatico salvo excavaciones/piedra: se refresca por throttle cuando cambia.
   let terrainMesh = null, grassMesh = null;
   function isSolid(c) { return c === CELL.SOIL || c === CELL.STONE; }
+  // Tono intermedio entre las dos tierras (determinista, precomputado).
+  const SOIL_LIGHT = PALETTE.soilLight, SOIL_DARK = PALETTE.soilDark;
+  const SOIL_MID = [
+    (SOIL_LIGHT[0] + SOIL_DARK[0]) / 2,
+    (SOIL_LIGHT[1] + SOIL_DARK[1]) / 2,
+    (SOIL_LIGHT[2] + SOIL_DARK[2]) / 2,
+  ];
+  // 3 tonos con distribucion pseudo-irregular por hash de celda (modulo 5): 0-1 claro,
+  // 2-3 oscuro, 4 intermedio. Rompe el efecto damero sin dejar de ser determinista.
   function cellColor(x, y, c) {
     if (c === CELL.STONE) return rgb(GAME.MATERIALS.stone.color);
-    const alt = ((x * 7 + y * 13) & 1) === 0;
-    return rgb(alt ? PALETTE.soilLight : PALETTE.soilDark);
+    const h = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+    const m = h % 5;
+    if (m <= 1) return rgb(SOIL_LIGHT);
+    if (m <= 3) return rgb(SOIL_DARK);
+    return rgb(SOIL_MID);
   }
   function rebuildTerrain() {
     disposeGroup(terrainGroup);
@@ -150,11 +162,14 @@ export function start(opts = {}) {
     terrainGroup.add(grassMesh);
   }
   // Pared trasera oscura (color tunnel): los huecos TUNNEL/NEST la dejan ver.
+  // SOLO cubre el subsuelo (de la linea de superficie hacia abajo); detras de las filas
+  // de aire (y < surfaceRows) NO hay pared, asi que ahi se ve el cielo (scene.background).
   function makeBackWall() {
     const t = PALETTE.tunnel;
+    const sub = H - world.surfaceRows; // alto del subsuelo en unidades de mundo
     const back = new THREE.Mesh(UNIT_BOX, stdMat([t[0] * 0.6, t[1] * 0.6, t[2] * 0.6], { roughness: 1 }));
-    back.scale.set(W, H, 0.2);
-    back.position.set(W / 2, H / 2, -0.1);
+    back.scale.set(W, sub, 0.2);
+    back.position.set(W / 2, sub / 2, -0.1);
     return back;
   }
   // Firma barata del terreno: cambia al excavar (SOIL->TUNNEL) o poner piedra (SOIL->STONE).
@@ -508,12 +523,20 @@ export function start(opts = {}) {
   }
 
   // ---- Hook de verificacion del PM -----------------------------------------
+  // Fija el reloj visual a una hora del dia (t en 0..1; 0.5 = mediodia). Permite al PM
+  // verificar la noche con la pestana oculta (rAF suspendido): setTimeOfDay(t)+renderOnce.
+  function setTimeOfDay(t) {
+    const frac = ((Number(t) % 1) + 1) % 1; // normaliza a [0,1)
+    clock = frac * SIM.dayLengthSec;
+    applyDayNight();
+    return frac;
+  }
   const AF = {
     world, col, game: GAME, renderer, scene, camera, renderOnce,
     place: (kind, x, y) => placeByMode(kind, x, y),
     save, clearSave,
     fps: () => lastFps,
-    setMode,
+    setMode, setTimeOfDay,
   };
   window.AF = AF;
   return AF;
