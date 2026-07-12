@@ -61,6 +61,23 @@ test('v2 castas y camaras: CASTES, THREATCFG y CHAMBERS jugables', () => {
   assert.ok(fungus.ratePerHour > 0 && Number.isInteger(fungus.tendersNeeded) && fungus.tendersNeeded >= 1);
 });
 
+test('v3 reina: QUEEN jugable y amenazas invasoras', () => {
+  const { data } = loadData();
+  const g = buildGame(data, profile);
+  const q = g.QUEEN;
+  assert.ok(q && Number.isInteger(q.hp) && q.hp >= 2, 'la reina aguanta mas de un golpe');
+  assert.ok(q.upkeepPerHour > 0, 'la reina come');
+  assert.ok(q.replacementSec > 0, 'reemplazo posible (cozy, no permadeath)');
+  assert.ok(q.replacementSec > g.COLONY.eggSec * 2, 'perder a la reina debe doler mas que un huevo');
+  const t = g.THREATCFG;
+  assert.ok(t.moveSpeed > 0 && t.moveSpeed < g.SPECIES.walkSpeed, 'la invasion repta: mas lenta que las hormigas');
+  assert.ok(t.hp / g.CASTES.soldierPower < q.hp * t.killSec, 'soldado a tiempo salvan a la reina (matan antes de que caiga)');
+  assert.ok(g.VOXELS.queen && g.VOXELS.queen.count > g.VOXELS.soldier.count, 'la reina debe verse mas grande que la soldado');
+  for (const k of ['queen', 'queenDanger', 'queenDead', 'newQueen']) {
+    assert.ok(typeof g.TEXTS[k] === 'string' && g.TEXTS[k].length > 0, `TEXTS.${k}`);
+  }
+});
+
 test('GAME.md pasa el lint con 0 errores y esta SELLADO (dataSha256 valido)', () => {
   const { data, body } = loadData();
   const findings = lintGame(data, body, { profile, profileId: 'antfarm' });

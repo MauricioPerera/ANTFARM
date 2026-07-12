@@ -13,7 +13,7 @@ budget:
   max_cyclomatic_complexity: 10
   max_nesting_depth: 4
 tests: "tests/game/test_antfarm_data.mjs"
-tests_sha256: "6bb6e6e738d2f1c4326d44be68d17d9daa1f6f358b71f5838be2970d24471179"
+tests_sha256: "2292dc98168c70d0806c12d190685da8f82fbd4d6619b8714a7485cfb3429ca7"
 touch_only: ['game/GAME.md', 'game/profiles/antfarm.js', 'game/game-data.generated.js']
 deps_allowed: []
 forbids: ['network']
@@ -72,6 +72,16 @@ v2 (castas y camaras) — colecciones nuevas (el oraculo v2 fija formas y rangos
   (hongo), con structures 1:1.
 - TEXTS suma: worker, soldier, patrolling, attacking, tending, nursery, fungus,
   soldierRatio.
+- RE-SELLAR dataSha256 tras el cambio.
+
+v3 (reina) — el oraculo v3 fija formas y cruces:
+- `queen` -> QUEEN: hp entero >= 2, upkeepPerHour > 0, replacementSec > 2*eggSec.
+- `threatCfg` suma `moveSpeed` en (0, SPECIES.walkSpeed) — la invasion repta.
+- Cruce de balance: hp_amenaza / soldierPower < QUEEN.hp * killSec (soldado a tiempo
+  la matan antes de que la reina caiga).
+- Prefab `queen` con MAS voxels que `soldier` (grande, abdomen prominente, corona/
+  distintivo), structure 1:1.
+- TEXTS suma: queen, queenDanger, queenDead, newQueen.
 - RE-SELLAR dataSha256 tras el cambio.
 
 SELLADO (obligatorio): tras dejar el GAME.md final, correr
