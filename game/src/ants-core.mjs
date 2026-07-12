@@ -57,6 +57,7 @@ export function initColony(col, world, game) {
     col.chambers = [];
     col.age = 0;
   }
+  if (game.QUEEN) ensureQueen(col, world, game);
 }
 
 // Migracion perezosa (patron ensureWeather): una colonia RESTAURADA de un save v1
@@ -80,16 +81,19 @@ export function antInfo(col, id) {
 
 export function tickColony(col, world, game, dt) {
   const castes = !!game.CASTES;
+  const hasQueen = !!game.QUEEN;
   if (castes) {
     ensureCastes(col, game);
     col.age += dt;
   }
+  if (hasQueen) ensureQueen(col, world, game);
   for (let i = 0; i < col.ants.length; i++) {
     const ant = col.ants[i];
     if (castes && ant.caste === 'soldier') tickSoldier(col, world, game, dt, ant);
     else tickAnt(col, world, game, dt, ant);
   }
   if (castes) resolveCombat(col, world, game, dt);
+  if (hasQueen) tickQueen(col, world, game, dt);
   if (castes) manageChambers(col, world, game);
   maybeDig(col, world, game, dt);
   reproduce(col, world, game, dt);
@@ -317,6 +321,71 @@ function killOneVictim(col, t, killRadius) {
       return;
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// LA REINA (solo con game.QUEEN): puesta centralizada, upkeep, invasion reptante
+// y reemplazo cozy. col.queen es dato plano {x, y, hp, alive, replacingLeft}.
+// Migracion perezosa como ensureCastes: un save sin reina la instala sin lanzar.
+// ---------------------------------------------------------------------------
+
+function ensureQueen(col, world, game) {
+  if (col.queen) return;
+  col.queen = { x: world.nest[0], y: world.nest[1], hp: game.QUEEN.hp, alive: true, replacingLeft: 0 };
+}
+
+function tickQueen(col, world, game, dt) {
+  const q = col.queen;
+  if (q.alive) queenUpkeep(world, game, dt);
+  for (const t of world.threats) {
+    moveThreat(col, world, game, dt, t);
+    if (q.alive && mdist(t.x, t.y, q.x, q.y) <= 1) damageQueen(game, dt, t, q);
+  }
+  if (!q.alive) reviveMaybe(col, world, game, q, dt);
+}
+
+// La reina come de la despensa por hora de juego, con piso exacto en 0 (cozy: no
+// muere de hambre, la puesta solo se pausa cuando la despensa llega a 0).
+function queenUpkeep(world, game, dt) {
+  const cost = game.QUEEN.upkeepPerHour * (dt / game.SIM.dayLengthSec * 24);
+  world.foodStored = Math.max(0, world.foodStored - cost);
+}
+
+// Cada amenaza viva repta hacia el nido a THREATCFG.moveSpeed celdas/seg reutilizando
+// moveToward (paso-que-acerca greedy + escape aleatorio anti-atasco). Planta al llegar.
+function moveThreat(col, world, game, dt, t) {
+  const nx = world.nest[0], ny = world.nest[1];
+  t.moveAcc = (t.moveAcc || 0) + game.THREATCFG.moveSpeed * dt;
+  let guard = 0;
+  while (t.moveAcc >= 1 && guard < 8) {
+    t.moveAcc -= 1;
+    guard += 1;
+    if (mdist(t.x, t.y, nx, ny) <= 1) break;
+    moveToward(col, world, t, nx, ny);
+  }
+}
+
+// Amenaza a dist<=1 de la reina: un golpe (hp-1) por cada killSec (acumulador propio,
+// primer golpe apenas llega). hp<=0 -> muere y arranca replacingLeft.
+function damageQueen(game, dt, t, q) {
+  const T = game.THREATCFG;
+  t.qAcc = (t.qAcc ?? T.killSec) + dt;
+  while (t.qAcc >= T.killSec && q.hp > 0) {
+    t.qAcc -= T.killSec;
+    q.hp -= 1;
+    if (q.hp <= 0) { q.hp = 0; q.alive = false; q.replacingLeft = game.QUEEN.replacementSec; }
+  }
+}
+
+// Reemplazo: replacingLeft baja con dt (jamas negativo); al agotarse Y con despensa
+// (>0) la colonia cria una reina nueva (hp completo, en el nido) y la puesta se reanuda.
+function reviveMaybe(col, world, game, q, dt) {
+  q.replacingLeft = Math.max(0, q.replacingLeft - dt);
+  if (q.replacingLeft > 0 || world.foodStored <= 0) return;
+  q.hp = game.QUEEN.hp;
+  q.alive = true;
+  q.x = world.nest[0];
+  q.y = world.nest[1];
 }
 
 // ---------------------------------------------------------------------------
@@ -555,16 +624,26 @@ function assignTending(a, ch) {
 // Crecimiento de la colonia (huevos -> obreras/soldado)
 // ---------------------------------------------------------------------------
 
+// Condicion de puesta. Con game.QUEEN la puesta es DE la reina: exige reina VIVA y
+// despensa > 0 (la reina come de la misma despensa via upkeep, por eso el umbral es
+// cualquier resto positivo y el costo se descuenta con piso 0). Sin reina, la cadencia
+// v1/v2 intacta: hace falta al menos larvaFoodCost acumulado.
+function canLay(col, world, game) {
+  if (game.QUEEN) return !!(col.queen && col.queen.alive && world.foodStored > 0);
+  return world.foodStored >= game.COLONY.larvaFoodCost;
+}
+
 // v1: un huevo a la vez (la incubacion pacea el gasto). Con guarderia (CASTES) la
 // puesta se libera a una nidada (varios huevos en incubacion simultanea).
 function reproduce(col, world, game, dt) {
   const C = game.COLONY;
   if (col.eggs.length > 0) return;
   if (game.CASTES && world.threats.length > 0) return; // amenaza viva: el asedio frena la cria
-  if (world.foodStored < C.larvaFoodCost) return;
+  if (!canLay(col, world, game)) return;
   if (col.ants.length + col.eggs.length >= C.maxAnts) return;
-  world.foodStored -= C.larvaFoodCost;
-  const egg = { tLeft: eggIncubation(col, game, dt), x: world.nest[0], y: world.nest[1] };
+  world.foodStored = Math.max(0, world.foodStored - C.larvaFoodCost); // piso 0: la despensa jamas es negativa
+  const q = game.QUEEN ? col.queen : null;
+  const egg = { tLeft: eggIncubation(col, game, dt), x: q ? q.x : world.nest[0], y: q ? q.y : world.nest[1] };
   if (game.CASTES) egg.caste = nextRand(col) < col.policy.soldierRatio ? 'soldier' : 'worker';
   col.eggs.push(egg);
 }
