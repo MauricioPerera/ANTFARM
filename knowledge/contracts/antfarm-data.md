@@ -13,7 +13,7 @@ budget:
   max_cyclomatic_complexity: 10
   max_nesting_depth: 4
 tests: "tests/game/test_antfarm_data.mjs"
-tests_sha256: "2276df75c4017f7a25e981f4cb6fc588bf21993125b0a2e386516bf85a682d80"
+tests_sha256: "6bb6e6e738d2f1c4326d44be68d17d9daa1f6f358b71f5838be2970d24471179"
 touch_only: ['game/GAME.md', 'game/profiles/antfarm.js', 'game/game-data.generated.js']
 deps_allowed: []
 forbids: ['network']
@@ -59,6 +59,20 @@ Colecciones del front-matter (el oraculo fija formas y rangos EXACTOS — leerlo
 Reglas nuevas con prefijo `af-`; obligatorias: `af-pheromone` (error si evapRate fuera
 de (0,1) u otros rangos rotos) y `af-terrain` (error si el nido cae fuera del diorama o
 en superficie). Mas reglas af-* bienvenidas.
+
+v2 (castas y camaras) — colecciones nuevas (el oraculo v2 fija formas y rangos):
+- `castes` -> CASTES: soldierRatio en [0, 0.5) (default del slider), soldierSpeed > 0,
+  soldierPower > 0, patrolRadius entero >= 3.
+- `threatCfg` -> THREATCFG: hp > 0, killRadius entero >= 1, killSec > 0; ademas
+  hp / soldierPower < TERRAIN.threatSec (una soldado sola llega a matarla).
+- `chambers` -> CHAMBERS: lista >= 2 con tipos unicos incluyendo 'nursery'
+  ({atAnts entero creciente, w >= 3, h >= 2, eggMul en (0,1)}) y 'fungus'
+  ({..., ratePerHour > 0, tendersNeeded entero >= 1}).
+- Prefabs nuevos: `soldier` (mas voxels que `ant`: robusta, mandibulas) y `fungus`
+  (hongo), con structures 1:1.
+- TEXTS suma: worker, soldier, patrolling, attacking, tending, nursery, fungus,
+  soldierRatio.
+- RE-SELLAR dataSha256 tras el cambio.
 
 SELLADO (obligatorio): tras dejar el GAME.md final, correr
 `node game/tools/game-seal.js game/GAME.md` y poner el hash en `dataSha256` en el

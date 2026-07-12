@@ -30,9 +30,35 @@ test('perfil antfarm: forma correcta y compone voxel', () => {
   assert.ok(Array.isArray(profile.rules) && profile.rules.every(r => typeof r === 'function'));
   assert.ok(Array.isArray(profile.refs) && Array.isArray(profile.derive));
   const keys = profile.derive.map(d => d.key);
-  for (const k of ['MATERIALS', 'PREFABS', 'VOXELS', 'SPECIES', 'PHEROMONE', 'COLONY', 'TERRAIN', 'PALETTE', 'SIM', 'TEXTS', 'NAMES']) {
+  for (const k of ['MATERIALS', 'PREFABS', 'VOXELS', 'SPECIES', 'PHEROMONE', 'COLONY', 'TERRAIN', 'PALETTE', 'SIM', 'TEXTS', 'NAMES', 'CASTES', 'THREATCFG', 'CHAMBERS']) {
     assert.ok(keys.includes(k), `derive sin clave ${k}`);
   }
+});
+
+test('v2 castas y camaras: CASTES, THREATCFG y CHAMBERS jugables', () => {
+  const { data } = loadData();
+  const g = buildGame(data, profile);
+  const c = g.CASTES;
+  assert.ok(c.soldierRatio >= 0 && c.soldierRatio < 0.5, 'ratio default de soldado moderado');
+  assert.ok(c.soldierSpeed > 0 && c.soldierPower > 0 && Number.isInteger(c.patrolRadius) && c.patrolRadius >= 3);
+  const t = g.THREATCFG;
+  assert.ok(t.hp > 0 && Number.isInteger(t.killRadius) && t.killRadius >= 1 && t.killSec > 0);
+  assert.ok(t.hp / g.CASTES.soldierPower < g.TERRAIN.threatSec, 'una soldado sola debe poder matar la amenaza antes de que expire');
+  const ch = g.CHAMBERS;
+  assert.ok(Array.isArray(ch) && ch.length >= 2, 'minimo guarderia y hongal');
+  const types = ch.map(x => x.type);
+  assert.ok(types.includes('nursery') && types.includes('fungus'));
+  assert.equal(new Set(types).size, types.length, 'tipos unicos');
+  let prevAt = 0;
+  for (const x of ch) {
+    assert.ok(Number.isInteger(x.atAnts) && x.atAnts > prevAt, 'umbrales crecientes');
+    prevAt = x.atAnts;
+    assert.ok(Number.isInteger(x.w) && x.w >= 3 && Number.isInteger(x.h) && x.h >= 2, `camara ${x.type} muy chica`);
+  }
+  const nursery = ch.find(x => x.type === 'nursery');
+  assert.ok(nursery.eggMul > 0 && nursery.eggMul < 1, 'la guarderia debe ACELERAR huevos');
+  const fungus = ch.find(x => x.type === 'fungus');
+  assert.ok(fungus.ratePerHour > 0 && Number.isInteger(fungus.tendersNeeded) && fungus.tendersNeeded >= 1);
 });
 
 test('GAME.md pasa el lint con 0 errores y esta SELLADO (dataSha256 valido)', () => {
@@ -81,7 +107,8 @@ test('TEXTS y NAMES completos', () => {
   const { data } = loadData();
   const g = buildGame(data, profile);
   for (const k of ['food', 'stone', 'threat', 'observe', 'ants', 'foodStored', 'carrying', 'foraging',
-    'digging', 'following', 'fleeing', 'inNest', 'newColony', 'saved']) {
+    'digging', 'following', 'fleeing', 'inNest', 'newColony', 'saved',
+    'worker', 'soldier', 'patrolling', 'attacking', 'tending', 'nursery', 'fungus', 'soldierRatio']) {
     assert.ok(typeof g.TEXTS[k] === 'string' && g.TEXTS[k].length > 0, `TEXTS.${k}`);
   }
   const names = g.NAMES;
@@ -92,7 +119,8 @@ test('arte voxel: hormiga, comida, piedra y huevo con materiales validos', () =>
   const { data } = loadData();
   const g = buildGame(data, profile);
   const names = Object.keys(g.VOXELS || {});
-  for (const p of ['ant', 'food', 'stone', 'egg']) assert.ok(names.includes(p), `falta prefab ${p}`);
+  for (const p of ['ant', 'soldier', 'food', 'stone', 'egg', 'fungus']) assert.ok(names.includes(p), `falta prefab ${p}`);
+  assert.ok(g.VOXELS.soldier.count > g.VOXELS.ant.count, 'la soldado debe verse mas grande/robusta que la obrera');
   for (const [n, st] of Object.entries(g.VOXELS)) {
     assert.ok(st.count > 0, `estructura ${n} vacia`);
     for (const v of st.voxels) assert.ok(g.MATERIALS[v.m], `estructura ${n} usa material inexistente ${v.m}`);
