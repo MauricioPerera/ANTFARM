@@ -109,7 +109,8 @@
     if (!(int(c.patrolRadius) && c.patrolRadius >= 3)) err('castes.patrolRadius debe ser entero >= 3: ' + c.patrolRadius);
   }
 
-  // af-threat: la amenaza letal. hp > 0; killRadius entero >= 1; killSec > 0; y ademas
+  // af-threat: la amenaza letal. hp > 0; killRadius entero >= 1; killSec > 0; moveSpeed en
+  // (0, species.walkSpeed) (la invasion REPTA: mas lenta que las hormigas); y ademas
   // hp / castes.soldierPower < terrain.threatSec (una soldado sola llega a matarla a tiempo).
   function ruleThreat({ data, add }) {
     if (!('threatCfg' in data)) return;
@@ -118,10 +119,33 @@
     if (!(num(t.hp) && t.hp > 0)) err('threatCfg.hp debe ser > 0: ' + t.hp);
     if (!(int(t.killRadius) && t.killRadius >= 1)) err('threatCfg.killRadius debe ser entero >= 1: ' + t.killRadius);
     if (!(num(t.killSec) && t.killSec > 0)) err('threatCfg.killSec debe ser > 0: ' + t.killSec);
+    const walk = data.species && data.species.walkSpeed;
+    if (!(num(t.moveSpeed) && t.moveSpeed > 0 && num(walk) && t.moveSpeed < walk))
+      err('threatCfg.moveSpeed debe estar en (0, species.walkSpeed=' + walk + '): la invasion repta: ' + t.moveSpeed);
     const power = data.castes && data.castes.soldierPower;
     const threatSec = data.terrain && data.terrain.threatSec;
     if (num(t.hp) && num(power) && power > 0 && num(threatSec) && !(t.hp / power < threatSec))
       err('threatCfg.hp/castes.soldierPower (' + (t.hp / power) + ') debe ser < terrain.threatSec (' + threatSec + '): una soldado sola debe poder matarla');
+  }
+
+  // af-queen: la reina, corazon reproductivo de la colonia. hp entero >= 2 (aguanta mas de un
+  // golpe); upkeepPerHour > 0 (come); replacementSec > 2*colony.eggSec (perderla duele mas que
+  // un huevo, pero es reemplazable: cozy, no permadeath). Cruce de balance: soldados a tiempo
+  // la salvan -> threatCfg.hp / castes.soldierPower < queen.hp * threatCfg.killSec.
+  function ruleQueen({ data, add }) {
+    if (!('queen' in data)) return;
+    const q = data.queen || {};
+    const err = m => add('error', 'af-queen', m);
+    if (!(int(q.hp) && q.hp >= 2)) err('queen.hp debe ser entero >= 2: ' + q.hp);
+    if (!(num(q.upkeepPerHour) && q.upkeepPerHour > 0)) err('queen.upkeepPerHour debe ser > 0: ' + q.upkeepPerHour);
+    const eggSec = data.colony && data.colony.eggSec;
+    if (!(num(q.replacementSec) && num(eggSec) && q.replacementSec > 2 * eggSec))
+      err('queen.replacementSec debe ser > 2*colony.eggSec (' + (num(eggSec) ? 2 * eggSec : '?') + '): ' + q.replacementSec);
+    const power = data.castes && data.castes.soldierPower;
+    const thp = data.threatCfg && data.threatCfg.hp;
+    const killSec = data.threatCfg && data.threatCfg.killSec;
+    if (num(thp) && num(power) && power > 0 && num(q.hp) && num(killSec) && !(thp / power < q.hp * killSec))
+      err('threatCfg.hp/soldierPower (' + (thp / power) + ') debe ser < queen.hp*killSec (' + (q.hp * killSec) + '): soldado a tiempo deben salvar a la reina');
   }
 
   // af-chambers: lista de camaras (>=2, tipos unicos, incluye nursery y fungus). atAnts entero
@@ -186,13 +210,14 @@
     { key: 'CASTES', from: 'castes' },
     { key: 'THREATCFG', from: 'threatCfg' },
     { key: 'CHAMBERS', from: 'chambers', default: [] },
+    { key: 'QUEEN', from: 'queen' },
   ];
 
   return {
     id: 'antfarm',
     specVersion: '0.1',
     sections: [
-      'Overview', 'Species', 'Castes', 'Pheromone', 'Colony', 'Chambers', 'Terrain',
+      'Overview', 'Species', 'Castes', 'Queen', 'Pheromone', 'Colony', 'Chambers', 'Terrain',
       'Threat', 'Palette', 'Sim', 'Texts', 'Names', 'Materials', 'Prefabs',
       'Structures', "Do's and Don'ts",
     ],
@@ -202,7 +227,7 @@
     // Reutiliza las reglas voxel (materiales, prefabs, estructuras) y agrega las de ANTFARM.
     rules: (voxel.rules || []).concat([
       rulePheromone, ruleTerrain, ruleSpecies, ruleColony, rulePalette, ruleSim, ruleTexts, ruleNames,
-      ruleCastes, ruleThreat, ruleChambers,
+      ruleCastes, ruleThreat, ruleChambers, ruleQueen,
     ]),
     // Reutiliza el derive voxel (MATERIALS/PREFABS/STRUCTURES/VOXELS) y agrega las colecciones de ANTFARM.
     derive: (voxel.derive || []).concat(afDerive),

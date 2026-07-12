@@ -2,7 +2,7 @@
 version: '0.1'
 name: ANTFARM
 profile: antfarm
-dataSha256: 'cbb47fab497c8dc85564516a1f7debfec4543f2fdb092e4f939e5d15ed0b4d37'
+dataSha256: '3a202c966ead344ea9f7563b6ae9d72c0c91f9bb7ace1f50b239593429465003'
 description: 'Diorama voxel de una colonia de hormigas emergente. Corte lateral del hormiguero: la superficie con pasto y cielo, el nido enterrado y los tuneles. Las hormigas dejan feromonas que otras siguen; los rastros utiles se refuerzan y los abandonados se evaporan. God-game observacional: mira, no microgestiones.'
 species: {walkSpeed: 3.2, carrySpeed: 2.4, carryCapacity: 1, hungerSec: 90}
 pheromone: {evapRate: 0.06, diffuseRate: 0.12, deposit: 1, threshold: 0.05, followBias: 2.5}
@@ -18,7 +18,8 @@ palette:
   glowMax: 0.8
 sim: {dayLengthSec: 120}
 castes: {soldierRatio: 0.2, soldierSpeed: 2.8, soldierPower: 4, patrolRadius: 6}
-threatCfg: {hp: 60, killRadius: 2, killSec: 3}
+queen: {hp: 8, upkeepPerHour: 12, replacementSec: 90}
+threatCfg: {hp: 60, killRadius: 2, killSec: 3, moveSpeed: 1.4}
 chambers: [{type: nursery, atAnts: 8, w: 4, h: 3, eggMul: 0.6}, {type: fungus, atAnts: 40, w: 6, h: 3, ratePerHour: 6, tendersNeeded: 2}]
 texts:
   food: Comida
@@ -43,6 +44,10 @@ texts:
   nursery: Guarderia
   fungus: Hongal
   soldierRatio: Proporcion de soldados
+  queen: Reina
+  queenDanger: La reina esta en peligro
+  queenDead: La reina ha muerto
+  newQueen: Nueva reina en camino
 names: [Ambar, Bruna, Ciro, Duna, Eneas, Fina, Gala, Homero, Ino, Jaz, Kali, Lume, Mora, Nilo, Ona, Pilar, Quin, Rufo, Sela, Tobi, Ula, Vera, Wilo, Ximo, Yago, Zoe]
 materials:
   chitin: {color: [70, 42, 32]}
@@ -55,6 +60,8 @@ materials:
   egg: {color: [240, 230, 206]}
   fungusCap: {color: [206, 150, 168]}
   fungusStem: {color: [232, 224, 198]}
+  crown: {color: [226, 178, 64]}
+  royal: {color: [150, 84, 60]}
 prefabs:
   ant:
     size: [3, 3, 5]
@@ -74,9 +81,13 @@ prefabs:
   fungus:
     size: [3, 3, 3]
     cells: [{x: 1, y: 1, z: 0, m: fungusStem}, {x: 1, y: 1, z: 1, m: fungusStem}, {x: 1, y: 1, z: 2, m: fungusCap}, {x: 0, y: 1, z: 2, m: fungusCap}, {x: 2, y: 1, z: 2, m: fungusCap}, {x: 1, y: 0, z: 2, m: fungusCap}, {x: 1, y: 2, z: 2, m: fungusCap}]
+  queen:
+    size: [3, 4, 8]
+    cells: [{x: 1, y: 1, z: 0, m: royal}, {x: 1, y: 2, z: 0, m: royal}, {x: 1, y: 3, z: 0, m: royal}, {x: 0, y: 2, z: 0, m: royal}, {x: 2, y: 2, z: 0, m: royal}, {x: 1, y: 1, z: 1, m: royal}, {x: 1, y: 2, z: 1, m: royal}, {x: 1, y: 3, z: 1, m: royal}, {x: 0, y: 2, z: 1, m: royal}, {x: 2, y: 2, z: 1, m: royal}, {x: 1, y: 1, z: 2, m: royal}, {x: 1, y: 2, z: 2, m: royal}, {x: 1, y: 3, z: 2, m: royal}, {x: 0, y: 0, z: 2, m: leg}, {x: 2, y: 0, z: 2, m: leg}, {x: 1, y: 1, z: 3, m: chitin}, {x: 1, y: 2, z: 3, m: chitin}, {x: 0, y: 1, z: 3, m: chitin}, {x: 2, y: 1, z: 3, m: chitin}, {x: 0, y: 0, z: 3, m: leg}, {x: 2, y: 0, z: 3, m: leg}, {x: 1, y: 1, z: 4, m: chitinLight}, {x: 1, y: 2, z: 4, m: chitinLight}, {x: 1, y: 1, z: 5, m: chitinLight}, {x: 1, y: 2, z: 5, m: chitinLight}, {x: 0, y: 1, z: 6, m: mandible}, {x: 2, y: 1, z: 6, m: mandible}, {x: 1, y: 1, z: 7, m: crown}, {x: 0, y: 1, z: 7, m: crown}, {x: 2, y: 1, z: 7, m: crown}]
 structures:
   ant: {place: [{prefab: ant, at: [0, 0, 0]}]}
   soldier: {place: [{prefab: soldier, at: [0, 0, 0]}]}
+  queen: {place: [{prefab: queen, at: [0, 0, 0]}]}
   food: {place: [{prefab: food, at: [0, 0, 0]}]}
   stone: {place: [{prefab: stone, at: [0, 0, 0]}]}
   egg: {place: [{prefab: egg, at: [0, 0, 0]}]}
@@ -110,6 +121,16 @@ mas de la mitad, o nadie recolecta). `soldierSpeed` su velocidad (menor que la o
 blindaje). `soldierPower` el dano que hacen a una amenaza por segundo. `patrolRadius` (>=3
 celdas) el radio alrededor del nido que patrullan buscando amenazas.
 
+## Queen
+El corazon reproductivo de la colonia: una sola REINA de la que salen todos los huevos.
+`hp` (entero >= 2) es su vida — aguanta mas de un golpe, no cae al primer roce. `upkeepPerHour`
+es cuanto alimento consume por hora (la reina no forrajea: la colonia la mantiene). Si la reina
+muere, la colonia entra en luto y cria una nueva: `replacementSec` es cuanto tarda ese reemplazo
+(> 2*`colony.eggSec`: perderla DUELE mas que perder un huevo, pero es cozy, no permadeath). El
+balance liga reina y amenaza: `threatCfg.hp / castes.soldierPower < queen.hp * threatCfg.killSec`,
+es decir, una soldado que llega a tiempo alcanza a matar a la invasora antes de que sus golpes
+tumben a la reina.
+
 ## Pheromone
 El corazon de la emergencia. `deposit` es cuanta feromona deja una hormiga al pasar;
 `evapRate` la fraccion que se evapora por tick (0.06: lenta, el rastro sobrevive lo suficiente
@@ -141,9 +162,11 @@ cuanto puede aparecer una amenaza en la superficie.
 ## Threat
 La amenaza letal que aparece en la superficie (una arana, un escarabajo). `hp` es su vida;
 `killRadius` (>=1 celda) el alcance con que mata hormigas cerca; `killSec` cada cuanto mata a
-una hormiga indefensa. El balance obliga a que `hp / castes.soldierPower < terrain.threatSec`:
-una sola soldado LLEGA a matarla antes de que expire, pero sin defensa duele; con 2-3 soldados
-cae rapido. Sin soldados, la amenaza diezma la colonia.
+una hormiga indefensa. `moveSpeed` es su velocidad de avance hacia el nido: en (0, `species.walkSpeed`),
+la invasion REPTA — mas lenta que las hormigas, dando tiempo a que las soldados la intercepten. El
+balance obliga a que `hp / castes.soldierPower < terrain.threatSec`: una sola soldado LLEGA a
+matarla antes de que expire, pero sin defensa duele; con 2-3 soldados cae rapido. Sin soldados, la
+amenaza diezma la colonia y puede llegar hasta la reina.
 
 ## Palette
 Estetica calida y contemplativa. `skyDay` cielo pastel; `skyNight` frio (azul > rojo);
@@ -164,19 +187,22 @@ colonia sin volverla un juego de microgestion.
 ## Materials
 Materiales voxel (rgb 0..255) del arte: quitina de la obrera (`chitin`/`chitinLight`) y la
 quitina mas OSCURA de la soldado (`chitinDark`) con sus `mandible` (mandibulas); `leg` para las
-patas sugeridas, `crumb` la miga de comida, `stone` la piedra, `egg` el huevo y el honguito
-(`fungusCap` el sombrero rosado, `fungusStem` el pie crema).
+patas sugeridas, `crumb` la miga de comida, `stone` la piedra, `egg` el huevo, el honguito
+(`fungusCap` el sombrero rosado, `fungusStem` el pie crema) y la reina (`royal` el abdomen
+purpura terracota y `crown` la corona dorada que la distingue).
 
 ## Prefabs
 Piezas voxel reutilizables. `ant`: hormiga cute de cuerpo en tres segmentos (abdomen, torax,
 cabeza) con patas sugeridas a los costados. `soldier`: la casta soldado, MAS voxels que la
 obrera — cuerpo robusto y ancho, quitina oscura, un par de mandibulas en la cabeza. `food`:
 una miga compacta. `stone`: un guijarro. `egg`: un huevo pequeno y vertical. `fungus`: un
-honguito cute de pie crema y sombrero en cruz.
+honguito cute de pie crema y sombrero en cruz. `queen`: la reina, el prefab con MAS voxels de
+todos (mas que la soldado) — abdomen prominente y ancho de quitina real, torax y cabeza, y una
+corona dorada arriba que la vuelve inconfundible en el diorama.
 
 ## Structures
-Estructuras 1:1 con los prefabs (mismo nombre): `ant`, `soldier`, `food`, `stone`, `egg`,
-`fungus`. Cada una instancia su prefab en el origen; el motor las coloca en el diorama.
+Estructuras 1:1 con los prefabs (mismo nombre): `ant`, `soldier`, `queen`, `food`, `stone`,
+`egg`, `fungus`. Cada una instancia su prefab en el origen; el motor las coloca en el diorama.
 
 ## Do's and Don'ts
 - DO: mantener valores que hagan la emergencia visible (rastros que sobreviven lo justo).

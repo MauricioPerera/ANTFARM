@@ -78,6 +78,20 @@ window.GAME = {
         224,
         198
       ]
+    },
+    "crown": {
+      "color": [
+        226,
+        178,
+        64
+      ]
+    },
+    "royal": {
+      "color": [
+        150,
+        84,
+        60
+      ]
     }
   },
   "PREFABS": {
@@ -389,6 +403,195 @@ window.GAME = {
           "m": "fungusCap"
         }
       ]
+    },
+    "queen": {
+      "size": [
+        3,
+        4,
+        8
+      ],
+      "cells": [
+        {
+          "x": 1,
+          "y": 1,
+          "z": 0,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 0,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 3,
+          "z": 0,
+          "m": "royal"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "z": 0,
+          "m": "royal"
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "z": 0,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 1,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 1,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 3,
+          "z": 1,
+          "m": "royal"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "z": 1,
+          "m": "royal"
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "z": 1,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 2,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 2,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 3,
+          "z": 2,
+          "m": "royal"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 2,
+          "m": "leg"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "z": 2,
+          "m": "leg"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 3,
+          "m": "leg"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "z": 3,
+          "m": "leg"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 5,
+          "m": "chitinLight"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 5,
+          "m": "chitinLight"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 6,
+          "m": "mandible"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 6,
+          "m": "mandible"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 7,
+          "m": "crown"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 7,
+          "m": "crown"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 7,
+          "m": "crown"
+        }
+      ]
     }
   },
   "STRUCTURES": {
@@ -408,6 +611,18 @@ window.GAME = {
       "place": [
         {
           "prefab": "soldier",
+          "at": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "queen": {
+      "place": [
+        {
+          "prefab": "queen",
           "at": [
             0,
             0,
@@ -713,6 +928,203 @@ window.GAME = {
           "y": 0,
           "z": 3,
           "m": "leg"
+        }
+      ]
+    },
+    "queen": {
+      "count": 30,
+      "bounds": {
+        "min": [
+          0,
+          0,
+          0
+        ],
+        "max": [
+          2,
+          3,
+          7
+        ]
+      },
+      "voxels": [
+        {
+          "x": 1,
+          "y": 1,
+          "z": 0,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 0,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 3,
+          "z": 0,
+          "m": "royal"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "z": 0,
+          "m": "royal"
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "z": 0,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 1,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 1,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 3,
+          "z": 1,
+          "m": "royal"
+        },
+        {
+          "x": 0,
+          "y": 2,
+          "z": 1,
+          "m": "royal"
+        },
+        {
+          "x": 2,
+          "y": 2,
+          "z": 1,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 2,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 2,
+          "m": "royal"
+        },
+        {
+          "x": 1,
+          "y": 3,
+          "z": 2,
+          "m": "royal"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 2,
+          "m": "leg"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "z": 2,
+          "m": "leg"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 3,
+          "m": "chitin"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "z": 3,
+          "m": "leg"
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "z": 3,
+          "m": "leg"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 4,
+          "m": "chitinLight"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 5,
+          "m": "chitinLight"
+        },
+        {
+          "x": 1,
+          "y": 2,
+          "z": 5,
+          "m": "chitinLight"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 6,
+          "m": "mandible"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 6,
+          "m": "mandible"
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "z": 7,
+          "m": "crown"
+        },
+        {
+          "x": 0,
+          "y": 1,
+          "z": 7,
+          "m": "crown"
+        },
+        {
+          "x": 2,
+          "y": 1,
+          "z": 7,
+          "m": "crown"
         }
       ]
     },
@@ -1089,7 +1501,11 @@ window.GAME = {
     "tending": "Cuidando el hongal",
     "nursery": "Guarderia",
     "fungus": "Hongal",
-    "soldierRatio": "Proporcion de soldados"
+    "soldierRatio": "Proporcion de soldados",
+    "queen": "Reina",
+    "queenDanger": "La reina esta en peligro",
+    "queenDead": "La reina ha muerto",
+    "newQueen": "Nueva reina en camino"
   },
   "NAMES": [
     "Ambar",
@@ -1128,7 +1544,8 @@ window.GAME = {
   "THREATCFG": {
     "hp": 60,
     "killRadius": 2,
-    "killSec": 3
+    "killSec": 3,
+    "moveSpeed": 1.4
   },
   "CHAMBERS": [
     {
@@ -1146,5 +1563,10 @@ window.GAME = {
       "ratePerHour": 6,
       "tendersNeeded": 2
     }
-  ]
+  ],
+  "QUEEN": {
+    "hp": 8,
+    "upkeepPerHour": 12,
+    "replacementSec": 90
+  }
 };
